@@ -1419,7 +1419,8 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
         const API_KEY = ""; // INYECTAR SI ES NECESARIO
         const USUARIO_APP = "Laura";
         
-        const RENDICION_REPARTIDOR = 'Nico'; 
+        /* 30/11/2026: vacío = TODAS las rendiciones pendientes (Nico y los vendedores que entregan ellos mismos, repartidor «MARTIN» y turno «Vendedor»). */
+        const RENDICION_REPARTIDOR = '';
         const RENDICION_TURNO_DEFECTO = 'Mañana';
         
         let saldoSistema = 0;

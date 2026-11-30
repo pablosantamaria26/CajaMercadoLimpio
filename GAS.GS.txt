@@ -18,7 +18,7 @@ const SPREAD_ID = "1JEb0JEg4xRYsmZ-JKPygkaSxlBbzLlV-AfpboXavb5Q";
 // ⚠️ ID REAL CONFIRMADO (Carpeta Raíz de Recibos)
 const RECIBOS_FOLDER_ID = '1-6u_j-LdF3eHDUwvOm-rT-_j6aZ7r0SI'; 
 
-const REPARTIDOR_PRINCIPAL = "Nico";
+const REPARTIDOR_PRINCIPAL = "";   // 30/11/2026: vacío = todos (Nico y los vendedores que entregan ellos mismos)
 
 const SHEET_NAMES = {
   MOVIMIENTOS: 'MovimientosCaja',
