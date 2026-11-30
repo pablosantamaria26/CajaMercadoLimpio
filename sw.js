@@ -1,5 +1,5 @@
 // Service Worker — Caja Mercado Limpio
-const CACHE_NAME = 'caja-ml-v73';
+const CACHE_NAME = 'caja-ml-v74';
 
 const urlsToCache = [
   './',

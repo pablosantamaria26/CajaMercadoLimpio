@@ -3074,8 +3074,8 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
 
                 dataCard.style.display = 'block';
                 document.getElementById('card-billetes-rendicion').style.display = esSoloDigital ? 'none' : 'block';
-                document.getElementById('rendicion-narrativa').innerHTML = `Planilla de <b>${res.repartidor}</b><br>Turno: <b>${res.turno}</b><br>Fecha del reparto: <b>${String(res.fecha).split('-').reverse().join('/')}</b>` + (res.pendientes > 1 ? `<br><b style="color:var(--accent)">Hay ${res.pendientes} rendiciones pendientes.</b> Una vieja sin contar no frena a las nuevas: elegí cuál procesar.<br>` +
-                    (res.pendientesLista || []).map(p => `<button onclick="elegirRendicion(${Number(p.id)})" style="margin:3px 4px 0 0;padding:5px 9px;border:2px solid ${Number(p.id) === Number(res.rendicionId) ? 'var(--primary)' : '#ccc'};border-radius:9px;background:${Number(p.id) === Number(res.rendicionId) ? '#f0f2ff' : '#fff'};font-weight:700;font-size:0.78rem;cursor:pointer;font-family:Quicksand">${String(p.fecha).split('-').reverse().slice(0,2).join('/')} ${p.turno}</button>`).join('') : '');
+                document.getElementById('rendicion-narrativa').innerHTML = rendicionDistintivoVendedor(res) + `Planilla de <b>${res.repartidor}</b>${esRendicionVendedor(res) ? ' <span style="color:#7a4b00;font-weight:800">· vendedor</span>' : ''}<br>Turno: <b>${res.turno}</b><br>Fecha del reparto: <b>${String(res.fecha).split('-').reverse().join('/')}</b>` + (res.pendientes > 1 ? `<br><b style="color:var(--accent)">Hay ${res.pendientes} rendiciones pendientes.</b> Una vieja sin contar no frena a las nuevas: elegí cuál procesar.<br>` +
+                    (res.pendientesLista || []).map(p => `<button onclick="elegirRendicion(${Number(p.id)})" style="margin:3px 4px 0 0;padding:5px 9px;border:2px solid ${Number(p.id) === Number(res.rendicionId) ? 'var(--primary)' : '#ccc'};border-radius:9px;background:${Number(p.id) === Number(res.rendicionId) ? '#f0f2ff' : '#fff'};font-weight:700;font-size:0.78rem;cursor:pointer;font-family:Quicksand">${rendicionEtiquetaPendiente(p)}</button>`).join('') : '');
                 document.getElementById('rendicion-esperado').textContent = esSoloDigital ? '$ 0 (sin efectivo)' : "$ " + ef.toLocaleString('es-AR');
 
                 if (esSoloDigital) {
@@ -3116,6 +3116,21 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
         }
 
         window.elegirRendicion = function (id) { window.__rendSel = Number(id) || null; buscarRendicionPendiente(); };
+        /* 30/11/2026 · Rendiciones del VENDEDOR (turno «Vendedor», repartidor = su nombre): se ven igual que las de Nico pero con un
+           distintivo claro, porque esa entrega no pasó por el reparto: la hizo y la cobró el vendedor; las capturas de transferencia las
+           manda él por WhatsApp (no hay comprobante adjunto). Para Nico no cambia nada. */
+        const RENDICION_TURNO_VENDEDOR = 'Vendedor';
+        const esRendicionVendedor = (r) => String((r && r.turno) || '').trim().toLowerCase() === RENDICION_TURNO_VENDEDOR.toLowerCase();
+        const nombrePersona = (s) => String(s || '').toLowerCase().replace(/(^|\s)(\S)/g, (a, b, c) => b + c.toUpperCase());
+        function rendicionDistintivoVendedor(r) {
+            if (!esRendicionVendedor(r)) return '';
+            const n = nombrePersona(r.repartidor);
+            return '<div style="margin:0 0 10px;padding:9px 11px;border-radius:10px;background:#fff4d6;border:2px solid #e0a800;color:#7a4b00;font-weight:800;font-size:0.9rem;line-height:1.35">🧑‍💼 Entrega del VENDEDOR ' + n.replace(/</g, '&lt;') + '<div style="font-weight:600;font-size:0.8rem;margin-top:3px">No pasó por el reparto: la entregó y la cobró ' + n.replace(/</g, '&lt;') + '. Si hay transferencias, la captura te la manda por WhatsApp (no hay comprobante adjunto).</div></div>';
+        }
+        function rendicionEtiquetaPendiente(p) {
+            const f = String(p.fecha).split('-').reverse().slice(0, 2).join('/');
+            return esRendicionVendedor(p) ? f + ' 🧑‍💼 ' + nombrePersona(p.repartidor).replace(/</g, '&lt;') + ' (vendedor)' : f + ' ' + String(p.turno || '').replace(/</g, '&lt;');
+        }
 
         function actualizarDiferenciaRendicion(totalContado) {
             const div = document.getElementById('rendicion-diferencia-container');
