@@ -244,6 +244,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
   }
   var cache = {};
   window.QRSrv = {
+    token: function () { return tokenPuesto(); },   // 30/11/2026: para abrir comprobantes privados por el Worker
     rpc: function (fn, args) {
       if (LECT_RPC.test(fn)) {                                   // lectura pura: se guarda y se reutiliza hasta la próxima escritura
         var kp = "R " + fn + " " + JSON.stringify(args || {}), c = pre[kp];
@@ -3593,8 +3594,29 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
             if (ests.some(x => x === 'dev' || x === 'par')) return ['Parcial', 'par'];
             return ['Completa', 'ok'];
         }
+        /* 30/11/2026 (061) · Comprobante del vendedor: la foto vive en el bucket privado y se abre por el Worker con el token de la Caja;
+           «whatsapp» significa que el vendedor le mandó la captura a Laura por WhatsApp (no hay archivo en el sistema). */
+        const esComprobanteWorker = (ref) => /^pagos\/[0-9A-Za-z_-]{3,100}\.(jpg|png|pdf)$/.test(String(ref || '').trim());
+        window.abrirComprobanteWorker = async function (ref) {
+            ref = String(ref || '').trim(); if (!esComprobanteWorker(ref)) return;
+            const v = window.open('', '_blank'); if (v) v.document.write('<p style="font-family:system-ui;padding:20px">Abriendo el comprobante…</p>');
+            try {
+                const tok = (window.QRSrv && QRSrv.token && QRSrv.token()) || '';
+                const r = await fetch((window.QR_PROD_API || '') + '/local/comprobante/' + ref.slice(6), { headers: tok ? { 'X-QR-Token': tok } : {}, cache: 'no-store' });
+                if (!r.ok) throw new Error(r.status === 404 ? 'El comprobante no está en el servidor.' : 'No se pudo traer el comprobante (' + r.status + ').');
+                const u = URL.createObjectURL(await r.blob());
+                if (v) v.location.href = u; else window.open(u, '_blank');
+            } catch (e) { if (v) v.close(); showToast('⚠️ ' + (e && e.message ? e.message : 'No se pudo abrir el comprobante.'), false); }
+        };
+        const comprobanteVendedorHTML = (titulo, ref) => {
+            ref = String(ref || '').trim();
+            if (ref === 'whatsapp') return '<span class="rc-sin" style="color:#7a4b00;font-weight:700">📲 Comprobante ' + RC_H(titulo) + ': el vendedor te lo mandó por WhatsApp (buscalo en el chat antes de confirmar)</span>';
+            if (esComprobanteWorker(ref)) return '<button type="button" class="rc-comp" style="cursor:pointer;background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline" onclick="abrirComprobanteWorker(\'' + ref.replace(/'/g, '') + '\')">📄 Ver comprobante ' + RC_H(titulo) + ' (foto del vendedor)</button>';
+            return '';
+        };
         function rcComprobanteHTML(titulo, r, ref) {
             if (!r) return '';
+            const cv = comprobanteVendedorHTML(titulo, ref); if (cv) return cv;
             const url = rcDriveUrl(ref);
             if (url) return `<a class="rc-comp" href="${RC_H(url)}" target="_blank" rel="noopener">📄 Ver comprobante ${titulo}</a>`;
             if (ref) return `<span class="rc-sin">Comprobante ${titulo} registrado (no se puede abrir desde acá)</span>`;
@@ -11033,6 +11055,8 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
     const resp = c => {
       const ref = String(c.comprobante_ref || "");
       if (ref.indexOf("drive:") === 0) return `<a href="https://drive.google.com/file/d/${encodeURIComponent(ref.slice(6))}/view" target="_blank" rel="noopener">Ver comprobante</a>`;
+      if (ref === "whatsapp") return "Comprobante por WhatsApp del vendedor (confirmalo con la captura en el chat)";
+      if (/^pagos\/[0-9A-Za-z_-]{3,100}\.(jpg|png|pdf)$/.test(ref)) return `<button type="button" class="qr-b chico" onclick="abrirComprobanteWorker('${ref.replace(/'/g, "")}')">Ver comprobante (foto del vendedor)</button>`;
       const manual = (c.historial || []).some(h => h && h.accion === "confirmación manual del pago");
       return manual ? "Confirmación manual de Pablo · sin comprobante en el sistema" : (ref ? esc(ref) : "");
     };
