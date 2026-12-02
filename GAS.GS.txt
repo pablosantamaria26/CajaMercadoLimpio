@@ -354,7 +354,14 @@ function updateConfigEmpleado(nombre, sueldoBase, lastUpdate) {
  * 3. PRIORIDAD NORMAL: Hoy Mañana (Lo que llega al mediodía)
  * * NOTA: "Hoy Tarde" NO se busca. Se procesará mañana como "Ayer Tarde".
  ****************************************************/
+/* 01/12/2026: el trabajo de rendiciones solo consulta Supabase en horario de trabajo (lunes a viernes de 6:30 a 18, Argentina). */
+function enHorarioLaboralRend_() {
+  var p = Utilities.formatDate(new Date(), "America/Argentina/Buenos_Aires", "u HH mm").split(" ");
+  var dia = Number(p[0]), min = Number(p[1]) * 60 + Number(p[2]);   // u: 1 = lunes … 7 = domingo
+  return dia >= 1 && dia <= 5 && min >= 390 && min < 1080;
+}
 function JOB_OrquestadorRendiciones() {
+  if (!enHorarioLaboralRend_()) { console.log("💤 JOB: fuera de horario, no consulta."); return; }
   // Caja v2: una sola fuente (15/11/2026)
   // Ya no se importan planillas de Drive a una caché: la fuente de lo pendiente es Supabase (rendiciones_reparto).
   // Este trabajo solo (1) vacía la caché heredada y (2) avisa cuando hay pendientes nuevas o cuando no se pudo consultar.
