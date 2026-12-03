@@ -1453,6 +1453,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
         let haberesWeekStart = getHaberesLunes(new Date()); // lunes de la semana actual
         let haberesEmpActual    = null;
         let haberesAdelantosData = [];
+        let haberesErrorCarga    = false;   // true = no se pudieron leer los adelantos: no se deja pagar (03/12: el 27/11 se pagó sin descontar)
         let haberesConfigEmp    = null;
         let _hfpSueldo      = 'Efectivo';
         let _hfpComision    = 'Efectivo';
@@ -4052,6 +4053,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
         async function abrirModalHaberes(nombre) {
             haberesEmpActual       = nombre;
             haberesAdelantosData   = [];
+            haberesErrorCarga      = false;
             _hfpSueldo             = 'Efectivo';
             _hfpComision           = 'Efectivo';
             _hfpAguinaldo          = 'Efectivo';
@@ -4093,7 +4095,10 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
                 })) : [];
 
                 haberesAdelantosData = [...simples, ...cuotas];
-            } catch(e) { haberesAdelantosData = []; /* modal muestra igualmente */ }
+                // Si alguna de las dos lecturas falló, NO es lo mismo que «sin adelantos»: se avisa y se frena el pago.
+                haberesErrorCarga = !(resSemana?.ok && Array.isArray(resSemana.data)) || !(resCuotas?.ok && Array.isArray(resCuotas.planes));
+            } catch(e) { haberesAdelantosData = []; haberesErrorCarga = true; }
+            if (haberesEmpActual !== nombre) return;   // se abrió otro empleado mientras cargaba
             haberesRenderModal();
         }
 
@@ -4147,7 +4152,13 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
                 </div>`;
             }).join('');
 
-            const adelantosHTML = haberesAdelantosData.length === 0
+            const adelantosHTML = haberesErrorCarga
+                ? `<div id="hb-error-carga" style="background:#fdecea;border:2px solid #d63031;border-radius:10px;padding:10px 12px;">
+                        <p style="margin:0 0 4px 0;font-size:0.85rem;font-weight:800;color:#d63031;">No se pudieron cargar los adelantos</p>
+                        <p style="margin:0 0 8px 0;font-size:0.76rem;color:#7a1f1f;">Puede tener adelantos para descontar. No registres el pago hasta que carguen.</p>
+                        <button onclick="abrirModalHaberes(haberesEmpActual)" style="width:100%;padding:9px;border:none;border-radius:9px;background:#d63031;color:white;font-weight:800;font-size:0.85rem;font-family:Quicksand;cursor:pointer;">Reintentar</button>
+                   </div>`
+                : haberesAdelantosData.length === 0
                 ? `<p style="color:#aaa;text-align:center;font-size:0.82rem;margin:0;">Sin adelantos registrados</p>`
                 : simplesHTML + cuotasHTML;
 
@@ -4264,7 +4275,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
 
                 <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px;padding-bottom:20px;">
                     <button onclick="copiarHaberesWhatsApp()" style="width:100%;padding:13px;border:2px solid var(--primary);border-radius:14px;background:white;color:var(--primary);font-weight:800;font-size:0.9rem;font-family:Quicksand;cursor:pointer;">📋 Copiar para WhatsApp</button>
-                    <button id="btn-pagar-haberes" onclick="registrarPagoHaberes()" style="width:100%;padding:13px;border:none;border-radius:14px;background:var(--primary);color:white;font-weight:800;font-size:0.9rem;font-family:Quicksand;cursor:pointer;">✅ Registrar Pago en Caja</button>
+                    <button id="btn-pagar-haberes" onclick="registrarPagoHaberes()" ${haberesErrorCarga ? 'disabled' : ''} style="width:100%;padding:13px;border:none;border-radius:14px;background:${haberesErrorCarga ? '#b2bec3' : 'var(--primary)'};color:white;font-weight:800;font-size:0.9rem;font-family:Quicksand;cursor:${haberesErrorCarga ? 'not-allowed' : 'pointer'};">${haberesErrorCarga ? 'Primero tienen que cargar los adelantos' : '✅ Registrar Pago en Caja'}</button>
                 </div>
             `;
         }
@@ -4439,6 +4450,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
         async function registrarPagoHaberes() {
             // Guard anti-doble-envío
             if (_haberesRegistrando) return;
+            if (haberesErrorCarga) { alert('No se pudieron cargar los adelantos de ' + haberesEmpActual + '. Tocá «Reintentar» antes de pagar.'); return; }
             _haberesRegistrando = true;
             const btnPagar = document.getElementById('btn-pagar-haberes');
             if (btnPagar) { btnPagar.disabled = true; btnPagar.textContent = '⏳ Registrando...'; }

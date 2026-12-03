@@ -764,8 +764,12 @@ async function handleSb(request, env, url, cors) {
     const [rPlanes, rPagos] = await Promise.all([
       fetch(qPlanes, { headers: rH }), fetch(qPagos, { headers: rH }),
     ]);
-    const planesRaw = await rPlanes.json().catch(() => []);
-    const pagosRaw  = await rPagos.json().catch(() => []);
+    const planesRaw = await rPlanes.json().catch(() => null);
+    const pagosRaw  = await rPagos.json().catch(() => null);
+    // Si cualquiera de las dos lecturas falla, NO se responde «sin planes»: sin los planes Laura paga el
+    // sueldo completo, y sin los pagos los adelantos ya descontados reaparecen y se descontarían dos veces.
+    if (!rPlanes.ok || !rPagos.ok || !Array.isArray(planesRaw) || !Array.isArray(pagosRaw))
+      return json({ ok: false, error: "No se pudieron leer los adelantos" }, 502, cors);
 
     // Suma de lo efectivamente descontado por plan — NO cuenta de "cuotas" fijas,
     // porque Pablo puede descontar más o menos que la cuota sugerida cada semana
