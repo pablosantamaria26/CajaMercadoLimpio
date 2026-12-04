@@ -1443,6 +1443,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
         const AGUINALDO_DESDE = {
             'rodrigo': { año: 2026, sem: 2 }, // ingresó 18/06/2026 — primer aguinaldo: dic 2026
             'nahuel':  { año: 2026, sem: 2 }, // ingresó ~14/07/2026 — primer aguinaldo: dic 2026
+            'mariana': { año: 2027, sem: 1 }, // ingresó 05/11/2026 — primer aguinaldo: jun 2027 (decisión de Pablo 04/12)
         };
         function getHaberesLunes(ref) {
             const d = new Date(ref); d.setHours(0,0,0,0);
@@ -3990,8 +3991,8 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
             const desde = AGUINALDO_DESDE[normNombre(nombre)];
             if (!desde) return true; // sin restricción → elegible siempre
             const hoy = new Date(), mes = hoy.getMonth();
-            const añoHoy = hoy.getFullYear();
-            // junio/julio = sem 1; diciembre/enero = sem 2
+            // junio/julio = sem 1; diciembre/enero = sem 2 — y enero es el 2° semestre del AÑO ANTERIOR
+            const añoHoy = mes === 0 ? hoy.getFullYear() - 1 : hoy.getFullYear();
             const semHoy = (mes === 5 || mes === 6) ? 1 : 2;
             if (añoHoy > desde.año) return true;
             if (añoHoy === desde.año) return semHoy >= desde.sem;
