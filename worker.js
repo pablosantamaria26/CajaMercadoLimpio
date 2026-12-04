@@ -176,8 +176,9 @@ async function reconciliarMovimientos(env, days = 3) {
     return { ok: false, error: "GAS: " + e.message };
   }
 
+  // Importe redondeado a centavos (04/12/2026): 23846.68 y 23846.679999999702 son el mismo movimiento.
   const keyOf = (fecha, tipo, fp, imp, cat) =>
-    `${fecha}|${tipo}|${String(fp).toLowerCase()}|${Number(imp)}|${String(cat).trim()}`;
+    `${fecha}|${tipo}|${String(fp).toLowerCase()}|${Math.round(Number(imp) * 100) / 100}|${String(cat).trim()}`;
 
   const gasMap = new Map();
   for (const g of gasRows) {
@@ -351,7 +352,10 @@ async function registrarArqueoSB(env, params) {
 
   const efFis = Number(params.efectivoFisico);
   const sist  = saldo.efectivo;
-  const dif   = efFis - sist;
+  /* 04/12/2026: la diferencia se redondea a centavos. Sin redondear quedaba 23846.679999999702: Supabase la guardaba
+     como 23846.68 y la planilla con los decimales sueltos, la reconciliación las veía distintas y volvía a copiar el
+     ajuste a la planilla (19/11, 27/11 y 04/12 quedaron duplicados allá). */
+  const dif   = Math.round((efFis - sist) * 100) / 100;
   const res   = dif === 0 ? "OK" : dif > 0 ? "Sobrante" : "Faltante";
   const horaCierre = `${fecha}T${hora}`;
 
