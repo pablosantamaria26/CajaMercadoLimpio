@@ -7843,7 +7843,14 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
 
     const previo = $("qcomBloque");
     if (!d) { if (previo) previo.remove(); return; }
-    if (previo && previo.dataset.emp === nombre) return;
+    /* No solo el nombre: si el modal se queda abierto y en otra pantalla se cierra una
+       liquidación nueva (o cambia la del ciclo automático), hay que redibujar igual —
+       si no, la comisión recién cerrada no entra ni al total ni al mensaje de WhatsApp
+       hasta que Laura cierre y reabra el modal. */
+    const firma = d.error ? "error:" + d.error
+      : d.base ? "base:" + d.liqs.length + ":" + d.total
+      : "auto:" + (d.recibos || 0) + ":" + (d.comision || 0);
+    if (previo && previo.dataset.emp === nombre && previo.dataset.firma === firma) return;
     if (previo) previo.remove();
 
     /* Va justo antes del recuadro del total, para que se lea sueldo →
@@ -7859,6 +7866,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
     const box = document.createElement("div");
     box.id = "qcomBloque";
     box.dataset.emp = nombre;
+    box.dataset.firma = firma;
     if (d.base) {
       box.innerHTML = `
       <div class="qcom">
