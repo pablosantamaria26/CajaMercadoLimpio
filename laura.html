@@ -5070,6 +5070,29 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
     color:#8e2a22; line-height:1.65 }
   .qf-venc b{ display:block; margin-bottom:3px; font-size:.76rem }
 
+  /* ── Cobro en oficina con comprobante (25/11/2026) ── */
+  .co-fm{ display:flex; flex-direction:column; gap:10px }
+  .co-l{ display:flex; flex-direction:column; gap:5px; font-size:12.5px; font-weight:700; color:inherit }
+  .co-l select, .co-l input[type=number], .co-l input:not([type]){ font:inherit; font-weight:600; font-size:14px; padding:9px 10px; border:1px solid #c9cfd6; border-radius:8px; background:#fff; color:#111; min-width:0; width:100% }
+  .co-formas{ display:flex; flex-wrap:wrap; gap:6px }
+  .co-f{ position:relative; display:inline-flex; align-items:center; cursor:pointer }
+  .co-f input{ position:absolute; opacity:0; pointer-events:none }
+  .co-f span{ padding:8px 14px; border:1px solid #c9cfd6; border-radius:999px; font-size:13px; font-weight:700; background:#fff; color:#333 }
+  .co-f input:checked + span{ background:#14532d; border-color:#14532d; color:#fff }
+  .co-f input:focus-visible + span{ outline:2px solid #2563eb; outline-offset:2px }
+  .co-arch{ position:relative; display:flex; align-items:center; gap:8px; padding:10px 12px; border:1.5px dashed #94a3b8; border-radius:8px; cursor:pointer; background:#f8fafc; font-weight:600; font-size:13px; color:#334155; min-width:0 }
+  .co-arch input{ position:absolute; opacity:0; width:1px; height:1px }
+  .co-arch:focus-within{ outline:2px solid #2563eb; outline-offset:2px }
+  .co-arch span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0 }
+  .co-prev{ display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600 }
+  .co-prev img{ max-width:180px; max-height:140px; border-radius:6px; border:1px solid #e2e8f0; object-fit:contain; background:#fff }
+  .co-pdf{ display:inline-block; padding:4px 7px; border-radius:5px; background:#b91c1c; color:#fff; font-size:11px; font-weight:900 }
+  .co-aviso{ font-size:12.5px; font-weight:600; color:#92400e; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:7px 10px }
+  .co-err{ font-size:13px; font-weight:700; color:#991b1b; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:8px 10px }
+  .co-listo{ border-left:4px solid #16a34a }
+  .cofl{ display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; margin-left:6px }
+  .co-tag{ font-size:11px; font-weight:800; color:#14532d; background:#dcfce7; border-radius:999px; padding:1px 7px }
+  .co-ver{ white-space:nowrap }
   /* ── Facturar en ARCA desde la ficha (19/11/2026) ─────────────────────────────────────────────────────── */
   @keyframes fxIn{ from{ opacity:0; transform:translateY(10px) } to{ opacity:1; transform:none } }
   .fx{ background:#fff; border:1px solid var(--qr-ln); border-radius:16px; padding:16px; margin:10px 0 14px; box-shadow:var(--qr-sh); animation:fxIn .28s ease; display:grid; gap:14px }
@@ -8280,11 +8303,12 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
         <div class="qf-acc">
           <button class="qf-b" onclick="qrEstadoCuenta()">Estado de cuenta</button>
           <button class="qf-b" onclick="qrNuevaNC()">Nota de crédito</button>
+          <button class="qf-b prim" onclick="qrCobroOficina()">Cobro en oficina</button>
           <button class="qf-b" onclick="qrNuevoRecibo()">Cobro fuera del reparto</button>
           <button class="qf-b" onclick="qrNuevoAjuste()">Pedir ajuste de saldo</button>
           <button class="qf-b" onclick="qrFacturarArca()">Facturación ARCA</button>
         </div>
-        <div class="qf-hist-nota">Los recibos salen de la rendición, cuando el cobro está verificado. «Cobro fuera del reparto» y «Pedir ajuste» quedan como pedido a Administración: no cambian el saldo.</div>`
+        <div class="qf-hist-nota">Los recibos salen de la rendición, cuando el cobro está verificado, o de «Cobro en oficina» (venta cobrada en la oficina, con su comprobante). «Cobro fuera del reparto» y «Pedir ajuste» quedan como pedido a Administración: no cambian el saldo.</div>`
         /* 25/10/2026: en el sistema compartido «Recibo» no va resaltado: un recibo no se hace
            desde la ficha (sale de un cobro verificado). Abría el pedido de excepción con un
            botón principal, como si fuera la acción del día, aunque la cuenta estuviera al día. */
@@ -8373,7 +8397,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
     const fila = f => `<tr class="qfl-${f.tipo}">
       <td>${f.tipo === "recibo" && f.confirmadoEn ? `${dia(f.fecha)}<small>cobrado ${dia(f.fecha)} · confirmado ${dia(f.confirmadoEn)}</small>` : dia(f.fecha)}</td>
       <td><span class="qf-tag ${f.tipo === "remito" ? "rem" : f.tipo === "nc" ? "nc" : "rec"}">${esc(f.tag)}</span><b>${esc(f.doc)}</b></td>
-      <td>${esc(f.detalle) || "—"}${f.pendiente != null && f.pendiente > 0.009 ? `<small class="qfl-pend">quedan ${money2(f.pendiente)}</small>` : (f.tipo === "remito" ? `<small class="qfl-ok">saldado</small>` : "")}${f.tipo === "remito" && remoto ? `<span class="fxl" data-fxrem="${esc(f.doc)}"></span>` : ""}</td>
+      <td>${esc(f.detalle) || "—"}${f.pendiente != null && f.pendiente > 0.009 ? `<small class="qfl-pend">quedan ${money2(f.pendiente)}</small>` : (f.tipo === "remito" ? `<small class="qfl-ok">saldado</small>` : "")}${f.tipo === "remito" && remoto ? `<span class="fxl" data-fxrem="${esc(f.doc)}"></span>` : ""}${f.tipo === "recibo" && remoto ? `<span class="cofl" data-corec="${esc(f.id)}"></span>` : ""}</td>
       <td class="n">${f.debe ? money2(f.debe) : ""}</td>
       <td class="n">${f.haber ? money2(f.haber) : ""}</td>
       <td class="n"><b>${money2(f.saldo)}</b></td>
@@ -16171,6 +16195,259 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
   function retomarPendientes() {
     D.remitos.forEach(r => { const j = jobGuardado(r.numero); if (!j) return; if (((EST[r.numero] || {}).facturas || []).length) { jobGuardar(r.numero, null); return; } emitiendo[r.numero] = true; pintarRemitos(); const det = $("fxDet-" + r.numero); if (det) det.innerHTML = procesoHtml(r.numero, "preparando"); seguir(r.numero, j); });
   }
+})();
+
+</script>
+<script id="qrCobroOficinaScript">
+/* ═══════════════════════════════════════════════════════════════════
+   COBRO EN OFICINA con comprobante → recibo (Caja · Queruclor) — 25/11/2026, pedido de Pablo
+
+   Caso: una venta por gestión interna se cobra en la oficina (transferencia, efectivo o cheque). Hasta hoy el recibo solo salía
+   de un cobro del repartidor; «Cobro fuera del reparto» queda como excepción para Administración (sigue igual, para lo demás).
+
+   Desde la ficha del cliente: «Cobro en oficina» → remito, importe, forma, comprobante (foto o PDF; obligatorio en transferencia)
+   y referencia → «Registrar cobro y emitir recibo».
+     1. El comprobante se sube PRIMERO al almacenamiento privado (Worker /local/comprobante/, Caja y Admin), con nombre fijo por
+        operación: un reintento no lo duplica ni lo pisa.
+     2. El servidor (qr_cobro_oficina, migración 057) crea UN cobro verificado y emite el recibo por el camino de siempre
+        (talonario único, imputación del más viejo al más nuevo, comisión del vendedor). Idempotente por operación.
+     3. Si la respuesta se pierde, la operación queda guardada en este equipo y el botón la retoma con la MISMA operación:
+        nunca dos recibos por el mismo cobro.
+   En el libro de la ficha, cada recibo de un cobro en oficina muestra «📎 Ver comprobante» (una consulta por ficha).
+   ═══════════════════════════════════════════════════════════════════ */
+(function () {
+  if (window.__qrCobroOficinaCargado) return; window.__qrCobroOficinaCargado = true;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+  const money = n => "$" + r2(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const dia = f => { const d = new Date(f); return isNaN(d) ? String(f || "").slice(0, 10) : d.toLocaleDateString("es-AR"); };
+  const K_PEND = "qr_cobro_oficina_pend_v1";
+  let cliente = null;
+  const _ficha = window.qrFicha;
+  if (typeof _ficha === "function" && !_ficha.__co) { window.qrFicha = function (id) { cliente = String(id); return _ficha.apply(this, arguments); }; window.qrFicha.__co = true; }
+  const clienteActual = () => { const t = document.querySelector(".qf-id"); const m = t && t.textContent.match(/(\d{3,})/); return (m && m[1]) || cliente; };
+  const nombreCliente = () => ((document.querySelector(".qf-nom") || {}).textContent || "").trim();
+
+  async function rpc(fn, p) {
+    const r = await fetch("/rest/v1/rpc/" + fn, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ p }), cache: "no-store" });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error((j && (j.message || j.motivo || j.error)) || ("error " + r.status));
+    return j;
+  }
+  const leerPend = () => { try { return JSON.parse(localStorage.getItem(K_PEND) || "{}"); } catch (e) { return {}; } };
+  const guardarPend = o => { try { localStorage.setItem(K_PEND, JSON.stringify(o)); } catch (e) {} };
+
+  /* ── Estado del formulario ── */
+  let st = null;   // { cli, op, archivo:{blob, ext, nombre, tipo}, comprobante, ocupado }
+  function pendientes(cli) { try { return (window.Cuentas && Cuentas.pendientes(cli) || []).filter(p => Number(p.saldo) > 0.009).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))); } catch (e) { return []; } }
+
+  window.qrCobroOficina = function () {
+    const cli = clienteActual(); if (!cli || !$("qf-form")) return;
+    const pend = pendientes(cli), guardada = leerPend()[cli];
+    if (guardada && !guardada.recibo) return pintarRetomar(cli, guardada);
+    st = { cli, op: "ofi-" + cli + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6), archivo: null, comprobante: null, ocupado: false };
+    if (!pend.length) {
+      $("qf-form").innerHTML = `<div class="qf-fm co-fm"><div class="qf-fm-t">Cobro en oficina</div><div class="qf-fm-s">Este cliente no tiene remitos con saldo. Primero se factura el pedido en Facturación (ahí sale el remito).</div>
+        <div class="qf-row"><button class="qf-b" onclick="qrCancelarForm()">Cerrar</button></div></div>`;
+      return;
+    }
+    const deuda = pend.reduce((s, p) => s + Number(p.saldo), 0);
+    $("qf-form").innerHTML = `
+      <div class="qf-fm co-fm" id="coForm">
+        <div class="qf-fm-t">Cobro en oficina</div>
+        <div class="qf-fm-s">Venta cobrada en la oficina (no por el reparto). Emite el recibo con su comprobante. Debe ${money(deuda)} en total.</div>
+        <label class="co-l">Remito
+          <select id="coRem">${pend.map((p, i) => `<option value="${esc(p.comprobante)}" data-saldo="${r2(p.saldo)}"${i === pend.length - 1 ? " selected" : ""}>${esc(p.comprobante)} · ${esc(dia(p.fecha))} · debe ${money(p.saldo)}</option>`).join("")}</select></label>
+        <div class="co-aviso" id="coFifo" hidden></div>
+        <label class="co-l">Importe cobrado<input id="coImp" type="number" inputmode="decimal" step="0.01" min="0"></label>
+        <div class="co-l">Cómo pagó
+          <div class="co-formas" role="radiogroup">
+            ${[["transferencia", "Transferencia"], ["efectivo", "Efectivo"], ["cheque", "Cheque"]].map(([v, t], i) => `<label class="co-f"><input type="radio" name="coForma" value="${v}"${i === 0 ? " checked" : ""}><span>${t}</span></label>`).join("")}
+          </div></div>
+        <div class="co-l"><span id="coCompT">Comprobante de pago (foto o PDF) · obligatorio</span>
+          <label class="co-arch" id="coArchL"><input id="coArch" type="file" accept="image/*,application/pdf"><span id="coArchTxt">Elegir archivo…</span></label>
+          <div class="co-prev" id="coPrev" hidden></div></div>
+        <label class="co-l"><span id="coRefT">Banco y número de operación</span><input id="coRef" placeholder="Ej.: Galicia · op. 123456789"></label>
+        <div class="co-err" id="coErr" role="alert" hidden></div>
+        <div class="qf-row">
+          <button class="qf-b prim" id="coOk" onclick="qrCobroOficinaRegistrar()">Registrar cobro y emitir recibo</button>
+          <button class="qf-b" onclick="qrCancelarForm()">Cancelar</button>
+        </div>
+        <div class="qf-fm-s">El recibo se imputa del remito más viejo al más nuevo (así la comisión va a la venta que corresponde).</div>
+      </div>`;
+    const ajustar = () => {
+      const o = $("coRem").selectedOptions[0]; $("coImp").value = o ? o.dataset.saldo : "";
+      const viejo = pend[0] && pend[0].comprobante, elegido = $("coRem").value;
+      const f = $("coFifo"); f.hidden = !(viejo && elegido !== viejo);
+      if (!f.hidden) f.textContent = "Ojo: el cliente tiene un remito anterior con saldo (" + viejo + "). El cobro se imputa primero a ese.";
+    };
+    $("coRem").onchange = ajustar; ajustar();
+    document.querySelectorAll("input[name=coForma]").forEach(r => r.onchange = formaCambio); formaCambio();
+    $("coArch").onchange = archivoElegido;
+  };
+  const forma = () => (document.querySelector("input[name=coForma]:checked") || {}).value || "transferencia";
+  function formaCambio() {
+    const f = forma();
+    $("coCompT").textContent = "Comprobante de pago (foto o PDF)" + (f === "transferencia" ? " · obligatorio" : " · opcional");
+    $("coRefT").textContent = f === "cheque" ? "Banco y número del cheque" : f === "transferencia" ? "Banco y número de operación" : "Referencia (opcional)";
+    $("coRef").placeholder = f === "cheque" ? "Ej.: Nación · cheque 00123456" : f === "transferencia" ? "Ej.: Galicia · op. 123456789" : "Ej.: lo trajo el encargado";
+  }
+
+  /* Foto grande → JPEG de hasta 2000 px (un comprobante se lee igual y pesa una fracción). PDF tal cual (hasta 5 MB). */
+  async function prepararArchivo(f) {
+    if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+      if (f.size > 5 * 1048576) throw new Error("El PDF pesa más de 5 MB.");
+      return { blob: f, ext: "pdf", tipo: "application/pdf", nombre: f.name };
+    }
+    if (!/^image\//.test(f.type)) throw new Error("Tiene que ser una foto o un PDF.");
+    const url = URL.createObjectURL(f);
+    try {
+      const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error("No se pudo leer la foto.")); i.src = url; });
+      const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+      if (k === 1 && f.size <= 1.5 * 1048576 && /jpe?g$/i.test(f.type)) return { blob: f, ext: "jpg", tipo: "image/jpeg", nombre: f.name };
+      const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.85));
+      if (!blob) throw new Error("No se pudo preparar la foto.");
+      if (blob.size > 5 * 1048576) throw new Error("La foto sigue pesando más de 5 MB.");
+      return { blob, ext: "jpg", tipo: "image/jpeg", nombre: f.name };
+    } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  }
+  async function archivoElegido() {
+    const f = $("coArch").files && $("coArch").files[0]; err("");
+    if (!f) return;
+    try {
+      st.archivo = await prepararArchivo(f); st.comprobante = null;
+      $("coArchTxt").textContent = f.name + " · " + Math.round(st.archivo.blob.size / 1024) + " KB";
+      const p = $("coPrev"); p.hidden = false;
+      p.innerHTML = st.archivo.ext === "pdf" ? `<span class="co-pdf">PDF</span> ${esc(f.name)}` : `<img alt="Comprobante elegido" src="${URL.createObjectURL(st.archivo.blob)}">`;
+    } catch (e) { st.archivo = null; $("coArch").value = ""; $("coArchTxt").textContent = "Elegir archivo…"; $("coPrev").hidden = true; err(e.message); }
+  }
+  function err(t) { const e = $("coErr"); if (!e) return; e.hidden = !t; e.textContent = t || ""; }
+  function ocupado(on, txt) { st.ocupado = on; const b = $("coOk"); if (b) { b.disabled = on; b.textContent = on ? txt : "Registrar cobro y emitir recibo"; } }
+
+  async function subir(op, a) {
+    const nombre = op.replace(/[^0-9A-Za-z_-]/g, "_") + "." + a.ext;
+    const r = await fetch("/local/comprobante/" + nombre, { method: "PUT", headers: { "Content-Type": a.tipo }, body: a.blob });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    if (!r.ok || !j || !j.ok) throw new Error("No se pudo guardar el comprobante" + (j && j.error ? " (" + j.error + ")" : "") + ". No se registró nada: volvé a intentar.");
+    return j.comprobante;
+  }
+
+  window.qrCobroOficinaRegistrar = async function () {
+    if (!st || st.ocupado) return;
+    err("");
+    const remito = $("coRem").value, importe = r2($("coImp").value), f = forma(), ref = ($("coRef").value || "").trim();
+    if (!(importe > 0)) return err("Poné el importe cobrado.");
+    if (f === "transferencia" && !st.archivo) return err("Adjuntá el comprobante de la transferencia.");
+    if ((f === "transferencia" || f === "cheque") && !ref) return err(f === "cheque" ? "Poné banco y número del cheque." : "Poné el banco y el número de operación.");
+    const o = { op: st.op, remito, importe, forma: f, referencia: ref, quien: "LAURA", cliente: st.cli, cliente_nombre: nombreCliente() };
+    ocupado(true, st.archivo ? "Guardando comprobante…" : "Emitiendo recibo…");
+    try {
+      if (st.archivo && !st.comprobante) st.comprobante = await subir(st.op, st.archivo);
+      o.comprobante = st.comprobante || null;
+    } catch (e) { ocupado(false); return err(e.message); }
+    /* A partir de acá la operación existe: se guarda en este equipo hasta tener el recibo (una respuesta perdida no duplica). */
+    const pend = leerPend(); pend[st.cli] = o; guardarPend(pend);
+    ocupado(true, "Emitiendo recibo…");
+    await emitir(o);
+  };
+
+  async function emitir(o) {
+    let r;
+    try { r = await rpc("qr_cobro_oficina", o); }
+    catch (e) {
+      try { if (window.QRSrv && QRSrv.olvidar) QRSrv.olvidar(); } catch (x) {}
+      if (st) ocupado(false);
+      return pintarRetomar(o.cliente, o, "No llegó la respuesta del servidor (" + e.message + "). El cobro puede haberse registrado: tocá «Reintentar» — usa la MISMA operación y no duplica.");
+    }
+    /* La Caja guarda sus lecturas hasta la próxima escritura propia: esta escritura no pasó por QRSrv, así que se le avisa. */
+    try { if (window.QRSrv && QRSrv.olvidar) QRSrv.olvidar(); } catch (x) {}
+    if (!r || !r.ok) {
+      const motivo = (r && r.motivo) || "No se pudo emitir el recibo.";
+      if (r && r.cobro) return pintarRetomar(o.cliente, o, motivo + " El cobro quedó registrado: «Reintentar» emite el recibo sin cobrar dos veces.");
+      const pend = leerPend(); delete pend[o.cliente]; guardarPend(pend);   // rechazado por validación: no quedó nada
+      if (st && $("coForm")) { ocupado(false); return err(motivo); }
+      return pintarRetomar(o.cliente, null, motivo);
+    }
+    const pend = leerPend(); delete pend[o.cliente]; guardarPend(pend);
+    cacheDe.delete(String(o.cliente));
+    st = null;
+    try { window.qrFicha(o.cliente); } catch (e) {}
+    const rec = r.recibo || {};
+    if ($("qf-form")) $("qf-form").innerHTML = `
+      <div class="qf-fm co-fm co-listo" role="status">
+        <div class="qf-fm-t">${r.repetida ? "Ya estaba emitido: " : "Recibo emitido: "}${esc(rec.numero || "")}</div>
+        <div class="qf-fm-s">${money(rec.importe)} · ${esc(rec.forma || o.forma)}${(rec.imputaciones || []).length ? " · imputado a " + esc(rec.imputaciones.map(i => i.comprobante).join(", ")) : ""}${o.comprobante ? " · comprobante guardado" : ""}.</div>
+        <div class="qf-row">
+          <button class="qf-b prim" onclick="qrDoc('recibo','${esc(rec.id)}')">Ver / imprimir recibo</button>
+          ${o.comprobante ? `<button class="qf-b" onclick="qrVerComprobante('${esc(o.comprobante)}')">Ver comprobante</button>` : ""}
+          <button class="qf-b" onclick="qrCancelarForm()">Listo</button>
+        </div>
+        <div class="qf-fm-s">La factura ARCA de ese remito sale desde «Facturación ARCA», como siempre.</div>
+      </div>`;
+    if (typeof window.showToast === "function") window.showToast("Recibo " + (rec.numero || "") + " emitido por " + money(rec.importe), true);
+  }
+
+  function pintarRetomar(cli, o, motivo) {
+    if (!$("qf-form")) return;
+    $("qf-form").innerHTML = `
+      <div class="qf-fm co-fm" id="coRetomar">
+        <div class="qf-fm-t">Cobro en oficina ${o ? "sin terminar" : "no registrado"}</div>
+        ${o ? `<div class="qf-fm-s">${esc(o.remito)} · ${money(o.importe)} · ${esc(o.forma)}${o.referencia ? " · " + esc(o.referencia) : ""}${o.comprobante ? " · comprobante guardado" : ""}</div>` : ""}
+        <div class="co-err" role="alert">${esc(motivo || "Hay un cobro en oficina de este cliente que todavía no tiene recibo en este equipo.")}</div>
+        <div class="qf-row">
+          ${o ? `<button class="qf-b prim" id="coReint">Reintentar</button>` : ""}
+          ${o ? `<button class="qf-b" id="coDescartar">Descartar (no se registró)</button>` : `<button class="qf-b" onclick="qrCancelarForm()">Cerrar</button>`}
+        </div>
+      </div>`;
+    if (!o) return;
+    let enCurso = false;
+    $("coReint").onclick = async () => { if (enCurso) return; enCurso = true; $("coReint").disabled = true; $("coReint").textContent = "Emitiendo recibo…"; await emitir(o); enCurso = false; };
+    $("coDescartar").onclick = async () => {
+      /* Antes de descartar se pregunta al servidor: si el cobro existe, no se descarta (se retoma). */
+      try { const l = await rpc("qr_cobro_oficina_de", { cliente_id: String(cli) }); if ((l || []).some(x => x.cobro === "cob|ofi|" + o.op)) return pintarRetomar(cli, o, "Ese cobro SÍ quedó registrado en el servidor: no se puede descartar. Tocá «Reintentar» para emitir su recibo."); }
+      catch (e) { return pintarRetomar(cli, o, "Sin conexión para confirmar que no se registró: no se descarta todavía."); }
+      const pend = leerPend(); delete pend[cli]; guardarPend(pend); window.qrCobroOficina();
+    };
+  }
+
+  /* ── Ver un comprobante (privado: lo trae el Worker con el token de Caja) ── */
+  window.qrVerComprobante = async function (ref) {
+    const nombre = String(ref || "").replace(/^pagos\//, "");
+    const w = window.open("", "_blank");
+    try {
+      const r = await fetch("/local/comprobante/" + encodeURIComponent(nombre), { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status === 404 ? "no se encontró" : "error " + r.status);
+      const url = URL.createObjectURL(await r.blob());
+      if (w) w.location.href = url; else window.location.assign(url);
+    } catch (e) { if (w) w.close(); alert("No se pudo abrir el comprobante: " + e.message); }
+  };
+
+  /* ── «📎 Ver comprobante» en los recibos del libro: una consulta por ficha abierta ── */
+  const cacheDe = new Map();
+  let obsT = null;
+  async function revisarLibro() {
+    const lugares = [...document.querySelectorAll("span.cofl[data-corec]:not([data-listo])")];
+    if (!lugares.length) return;
+    const cli = clienteActual(); if (!cli) return;
+    let lista = cacheDe.get(cli);
+    if (!lista) {
+      lugares.forEach(l => l.setAttribute("data-listo", "espera"));
+      try { lista = await rpc("qr_cobro_oficina_de", { cliente_id: String(cli) }); cacheDe.set(cli, lista || []); }
+      catch (e) { lugares.forEach(l => l.removeAttribute("data-listo")); return; }
+    }
+    const porRec = new Map((lista || []).filter(x => x.recibo).map(x => [x.recibo, x]));
+    document.querySelectorAll("span.cofl[data-corec]").forEach(l => {
+      if (l.getAttribute("data-listo") === "si") return;
+      const x = porRec.get(l.getAttribute("data-corec"));
+      l.setAttribute("data-listo", "si");
+      l.innerHTML = x ? `<small class="co-tag">cobro en oficina</small>${x.comprobante ? `<button type="button" class="qr-b ghost chico co-ver" onclick="qrVerComprobante('${esc(x.comprobante)}')">📎 Ver comprobante</button>` : ""}` : "";
+    });
+  }
+  try { new MutationObserver(() => { if (obsT) return; obsT = setTimeout(() => { obsT = null; revisarLibro(); }, 80); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  window.qrCobroOficinaMod = { version: "2026-11-25", revisarLibro, pendientes: () => leerPend() };
 })();
 
 </script>
