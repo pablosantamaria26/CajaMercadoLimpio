@@ -8282,15 +8282,21 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
       <div class="qf">
         <div class="qf-top">
           <button class="qf-back" onclick="qrCerrarFicha()">← Volver a ${window.__qrFichaOrigen === "clientes" ? "Clientes" : "Cuentas corrientes"}</button>
-          <div class="qf-id">N° ${esc(d.id)}</div>
+          <div class="qf-top-r"><button type="button" class="qf-refresh" onclick="qrActualizarFicha()" title="Trae los últimos movimientos">↻ Actualizar la cuenta</button><div class="qf-id">N° ${esc(d.id)}</div></div>
         </div>
         <div class="qf-nom">${esc(d.nombre || "Cliente " + d.id)}</div>
 
-        <div class="qf-saldo ${d.saldo > 0 ? (d.venc.length ? "mal" : "debe") : "ok"}">
-          <span>Saldo actual · ${d.saldo > 0 ? "debe" : d.saldo < 0 ? "a favor del cliente" : "al día"}</span>
-          <b>${money2(Math.abs(d.saldo))}</b>
-          ${d.masViejo ? `<i>lo más viejo sin pagar es de hace
-            ${diasDesde(d.masViejo.fecha)} días · ${esc(d.masViejo.comprobante)}</i>` : ""}
+        <div class="qf-saldo qf-saldo2 ${d.saldo > 0 ? (d.venc.length ? "mal" : "debe") : "ok"}">
+          <div class="qf-saldo-l">
+            <span>Saldo actual · ${d.saldo > 0 ? "a cobrar" : d.saldo < 0 ? "a favor del cliente" : "al día"}</span>
+            <b>${money2(Math.abs(d.saldo))}</b>
+            ${d.saldo < 0 ? `<i class="qf-aldia">Saldo a favor del cliente</i>` : d.saldo > 0 ? "" : `<i class="qf-aldia">Al día · No hay saldo pendiente</i>`}
+          </div>
+          ${d.masViejo && d.saldo > 0 ? (() => { const n = diasDesde(d.masViejo.fecha), cl = n >= 30 ? "mal" : n >= 20 ? "ojo" : "neutro"; return `<div class="qf-viejo">
+            <span class="qf-edad ${cl}">Emitido hace ${n} día${n === 1 ? "" : "s"}</span>
+            <strong>Remito más viejo que falta cobrar</strong>
+            <i>${dia(d.masViejo.fecha)} · ${esc(d.masViejo.comprobante)}${Number(d.masViejo.saldo) > 0.009 ? " · Faltan " + money2(d.masViejo.saldo) : ""}</i>
+          </div>`; })() : ""}
         </div>
 
         ${d.venc.length ? `<div class="qf-venc">
@@ -8300,15 +8306,18 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
         </div>` : ""}
 
         ${(window.Cuentas && Cuentas._remoto) ? `
-        <div class="qf-acc">
-          <button class="qf-b" onclick="qrEstadoCuenta()">Estado de cuenta</button>
-          <button class="qf-b" onclick="qrNuevaNC()">Nota de crédito</button>
-          <button class="qf-b prim" onclick="qrCobroOficina()">Cobro en oficina</button>
-          <button class="qf-b" onclick="qrNuevoRecibo()">Cobro fuera del reparto</button>
-          <button class="qf-b" onclick="qrNuevoAjuste()">Pedir ajuste de saldo</button>
-          <button class="qf-b" onclick="qrFacturarArca()">Facturación ARCA</button>
+        <div class="qf-que">¿Qué querés hacer?</div>
+        <div class="qf-acc qf-acc2 qf-acc-hab" role="group" aria-label="Acciones habituales">
+          <button type="button" class="qf-b prim" onclick="qrCobroOficina()"><b>Registrar cobro en oficina y emitir recibo</b><small>Para un pago que ya recibiste. Si fue por transferencia, adjuntá la foto o el PDF del comprobante.</small></button>
+          <button type="button" class="qf-b sec" onclick="qrEstadoCuenta()"><b>Ver o compartir el estado de cuenta</b><small>Elegí el período para imprimir, descargar en Excel o preparar el resumen para WhatsApp.</small></button>
+          <button type="button" class="qf-b sec" onclick="qrNuevaNC()"><b>Emitir nota de crédito</b><small>Para corregir un precio o una bonificación. Si hubo devolución, usá Devoluciones y notas.</small></button>
         </div>
-        <div class="qf-hist-nota">Los recibos salen de la rendición, cuando el cobro está verificado, o de «Cobro en oficina» (venta cobrada en la oficina, con su comprobante). «Cobro fuera del reparto» y «Pedir ajuste» quedan como pedido a Administración: no cambian el saldo.</div>`
+        <div class="qf-acc qf-acc2 qf-acc-rev" role="group" aria-label="Revisión y facturación">
+          <button type="button" class="qf-b" onclick="qrNuevoRecibo()"><b>Pedir revisión de un cobro fuera del reparto</b><small>Mandá el caso a Administración. No emite un recibo ni cambia el saldo.</small></button>
+          <button type="button" class="qf-b" onclick="qrNuevoAjuste()"><b>Pedir un ajuste de saldo</b><small>Mandá el motivo a Administración. Este pedido no cambia el saldo.</small></button>
+          <button type="button" class="qf-b" onclick="qrFacturarArca()"><b>Facturación ARCA</b><small>Consultá la factura de cada remito. Emití solo si ese remito todavía no está facturado.</small></button>
+        </div>
+        <div class="qf-hist-nota qf-imputa">Si hay un remito anterior con saldo, el pago se aplica primero a ese remito. Los recibos salen de la rendición, cuando el cobro está verificado, o de «Cobro en oficina» (venta cobrada en la oficina, con su comprobante). «Pedir revisión» y «Pedir un ajuste» quedan como pedido a Administración: no cambian el saldo.</div>`
         /* 25/10/2026: en el sistema compartido «Recibo» no va resaltado: un recibo no se hace
            desde la ficha (sale de un cobro verificado). Abría el pedido de excepción con un
            botón principal, como si fuera la acción del día, aunque la cuenta estuviera al día. */
@@ -8323,12 +8332,20 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
 
         <div class="qf-hist-h"><div class="qf-hist-t">${periodo.desde || periodo.hasta ? "Movimientos del período · " + periodoLibro(d, periodo.desde, periodo.hasta).movimientos.length + " de " + (d.movs.length + d.recs.length) : "Movimientos · " + (d.movs.length + d.recs.length)}</div>
           ${d.movs.length + d.recs.length > 1 ? `<button type="button" class="qf-orden" onclick="qrLibroOrden()" aria-label="Cambiar el orden">${ordenNuevoPrimero ? "Más recientes arriba ▾" : "Más antiguos arriba ▴"}</button>` : ""}</div>
-        <div class="qf-hist-nota">${ordenNuevoPrimero ? "Ordenados del más reciente al más antiguo" : "Ordenados del más antiguo al más reciente"}; el saldo de cada renglón es el que deja ese movimiento. El Haber incluye recibos, notas de crédito y ajustes: no es todo dinero cobrado.</div>
+        <div class="qf-hist-nota">${ordenNuevoPrimero ? "Ordenados del más reciente al más antiguo" : "Ordenados del más antiguo al más reciente"}; la última columna muestra cómo quedó la deuda después de cada movimiento. Descontar de la deuda no siempre significa que entró plata: también puede ser una nota de crédito o un ajuste.</div>
         <div class="qf-libro">${libroHTML(d)}</div>
       </div>`;
   }
   let ordenNuevoPrimero = true;
   window.qrLibroOrden = function () { ordenNuevoPrimero = !ordenNuevoPrimero; pintarFicha(); };
+  /* 11/12/2026 · cuentas visual: trae los últimos movimientos de ESTA cuenta sin cerrar la ficha ni perder el período (qrFicha pasa por los módulos
+     que la envuelven: facturación y cobro en oficina vuelven a llenar sus lugares). */
+  window.qrActualizarFicha = function () {
+    if (!clienteAbierto) return;
+    try { if (window.QRSrv && QRSrv.olvidar) QRSrv.olvidar(); } catch (e) {}
+    const b = document.querySelector(".qf-refresh"); if (b) { b.disabled = true; b.textContent = "Actualizando…"; }
+    try { window.qrFicha(clienteAbierto); } finally { const b2 = document.querySelector(".qf-refresh"); if (b2) { b2.disabled = false; b2.textContent = "↻ Actualizar la cuenta"; } }
+  };
 
   /* ── El libro: Fecha / Documento / Detalle / Debe / Haber / Saldo ──────
      Antes había DOS listas de lo mismo: un «historial» armado acá y el
@@ -8397,15 +8414,15 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
     const fila = f => `<tr class="qfl-${f.tipo}">
       <td>${f.tipo === "recibo" && f.confirmadoEn ? `${dia(f.fecha)}<small>cobrado ${dia(f.fecha)} · confirmado ${dia(f.confirmadoEn)}</small>` : dia(f.fecha)}</td>
       <td><span class="qf-tag ${f.tipo === "remito" ? "rem" : f.tipo === "nc" ? "nc" : "rec"}">${esc(f.tag)}</span><b>${esc(f.doc)}</b></td>
-      <td>${esc(f.detalle) || "—"}${f.pendiente != null && f.pendiente > 0.009 ? `<small class="qfl-pend">quedan ${money2(f.pendiente)}</small>` : (f.tipo === "remito" ? `<small class="qfl-ok">saldado</small>` : "")}${f.tipo === "remito" && remoto ? `<span class="fxl" data-fxrem="${esc(f.doc)}"></span>` : ""}${f.tipo === "recibo" && remoto ? `<span class="cofl" data-corec="${esc(f.id)}"></span>` : ""}</td>
+      <td>${esc(f.detalle) || "—"}${f.pendiente != null && f.pendiente > 0.009 ? `<small class="qfl-pend">${f.pendiente < f.debe - 0.009 ? `<span class="qf-pp">Pago parcial</span>` : ""}Pendiente: ${money2(f.pendiente)}</small>` : (f.tipo === "remito" ? `<small class="qfl-ok">saldado</small>` : "")}${f.tipo === "remito" && remoto ? `<span class="fxl" data-fxrem="${esc(f.doc)}"></span>` : ""}${f.tipo === "recibo" && remoto ? `<span class="cofl" data-corec="${esc(f.id)}"></span>` : ""}</td>
       <td class="n">${f.debe ? money2(f.debe) : ""}</td>
       <td class="n">${f.haber ? money2(f.haber) : ""}</td>
       <td class="n"><b>${money2(f.saldo)}</b></td>
       <td class="qfl-acc">
-        ${f.tipo === "ajuste" ? `<small class="qfl-ok">asiento interno</small>` : `<button class="qr-b ghost chico qfl-ver" onclick="qrDoc('${f.tipo}','${esc(f.id)}')">Ver documento</button>`}
+        ${f.tipo === "ajuste" ? `<small class="qfl-ok">asiento interno</small>` : `<button class="qr-b ghost chico qfl-ver" onclick="qrDoc('${f.tipo}','${esc(f.id)}')">${f.tipo === "remito" ? "Ver remito" : f.tipo === "recibo" ? "Ver recibo" : "Ver nota"}</button>`}
         ${!remoto && f.tipo !== "remito" && f.tipo !== "ajuste" ? `<button class="qr-anu-b" title="Anular — va a la papelera" onclick="qrAnular('${f.tipo === "recibo" ? "recibo" : "nc"}','${esc(f.id)}')">🗑</button>` : ""}
       </td></tr>`;
-    return banner + `<div class="qc-tabla"><table><thead><tr><th>Fecha</th><th>Documento</th><th>Detalle</th><th class="n">Debe</th><th class="n">Haber</th><th class="n">Saldo</th><th></th></tr></thead>
+    return banner + `<div class="qc-tabla"><table><thead><tr><th>Fecha</th><th>Documento</th><th>Detalle</th><th class="n">Suma a la deuda<small>Debe</small></th><th class="n">Descuenta de la deuda<small>Haber</small></th><th class="n">Saldo después del movimiento</th><th><span class="q6-sr">Documento</span></th></tr></thead>
       <tbody>${(ordenNuevoPrimero ? filas.slice().reverse() : filas).map(fila).join("")}</tbody></table></div>`;
   }
 
@@ -9122,18 +9139,18 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
         ${excluido ? `<div class="qr-aviso qc-excl"><b>${esc(excluido.f.cliente_nombre)}</b> (N° ${esc(excluido.f.cliente_id)}) está <b>${excluido.et.toLowerCase()}</b>: no aparece porque el filtro muestra otra cosa.
           <button type="button" class="qr-b chico" onclick="qrCuentaAbrir('${esc(excluido.f.cliente_id)}')">Ver cliente</button>
           <button type="button" class="qr-b ghost chico" onclick="qrCuentasLimpiar()">Limpiar filtros</button></div>` : ""}
-        <div class="qc-tabla"><table><thead><tr><th>Cliente</th><th class="n">Debe</th><th class="n">Haber</th><th class="n">Saldo</th><th>Antigüedad</th><th>Pendientes</th><th>Vendedor(es)</th><th>Último cobro</th><th><span class="q6-sr">Acción</span></th></tr></thead><tbody>
+        <div class="qc-tabla"><table><thead><tr><th>Cliente</th><th class="n">Saldo a cobrar</th><th>Remito más viejo</th><th><span class="q6-sr">Acción</span></th><th>Pendientes</th><th>Vendedor(es)</th><th>Último cobro</th><th class="n">Debe</th><th class="n">Haber</th></tr></thead><tbody>
           ${l.map(f => { const [et, ec] = ANTIG[tramo(f)];
             const pend = [f.cobros_pendientes ? f.cobros_pendientes + " cobro(s) sin recibo" : "", f.devoluciones_sin_nota ? f.devoluciones_sin_nota + " devolución(es) sin nota" : ""].filter(Boolean).join("<br>");
             return `<tr data-cli="${esc(f.cliente_id)}" tabindex="0" onclick="qrCuentaAbrir('${esc(f.cliente_id)}')" onkeydown="if(event.key==='Enter')qrCuentaAbrir('${esc(f.cliente_id)}')">
               <td><b>${esc(f.cliente_nombre)}</b><small>N° ${esc(f.cliente_id)}</small></td>
-              <td class="n">${money(f.debe)}</td><td class="n">${money(f.haber)}</td>
-              <td class="n">${f.a_favor > 0.009 ? `<b class="qc-fav">${money(f.a_favor)}</b><small>a favor</small>` : `<b>${money(f.deuda)}</b>${f.deuda > 0.009 ? "<small>debe</small>" : ""}`}</td>
-              <td><span class="qr-chip-est ${ec}">${et}</span>${f.dias != null && f.deuda > 0.009 ? `<small>${f.dias} días · desde ${dia(f.remito_antiguo)}</small>` : ""}</td>
+              <td class="n">${f.a_favor > 0.009 ? `<b class="qc-fav">${money(f.a_favor)}</b><small>a favor del cliente</small>` : `<b>${money(f.deuda)}</b>${f.deuda > 0.009 ? "<small>a cobrar</small>" : "<small>al día</small>"}`}</td>
+              <td><span class="qr-chip-est ${ec}">${et}</span>${f.dias != null && f.deuda > 0.009 ? `<small>Emitido hace ${f.dias} día${f.dias === 1 ? "" : "s"} · desde ${dia(f.remito_antiguo)}</small>` : ""}</td>
+              <td><button type="button" class="qr-b ghost chico" onclick="event.stopPropagation();qrCuentaAbrir('${esc(f.cliente_id)}')">Ver cuenta</button></td>
               <td>${pend || "—"}</td>
               <td>${Object.entries(f.por_vendedor || {}).map(([v, s]) => esc(v) + " " + money(s)).join("<br>") || "—"}</td>
               <td>${dia(f.ultimo_cobro)}</td>
-              <td><button type="button" class="qr-b ghost chico" onclick="event.stopPropagation();qrCuentaAbrir('${esc(f.cliente_id)}')">Ver cuenta</button></td></tr>`; }).join("")
+              <td class="n qc-dh">${money(f.debe)}</td><td class="n qc-dh">${money(f.haber)}</td></tr>`; }).join("")
             || `<tr><td colspan="9" class="qr-vacio">${!filas.length ? "No hay cuentas con movimientos en Queruclor." : t && !filas.some(f => qrCoincide(t, f.cliente_id, f.cliente_nombre)) ? "Sin resultados para «" + esc(filtros.q.trim()) + "» entre las cuentas con movimientos. Si es un cliente sin movimientos, está en Clientes." : "Ninguna cuenta con esos filtros."}
               <button type="button" class="qr-b ghost chico" onclick="qrCuentasLimpiar()">Limpiar filtros</button></td></tr>`}</tbody></table></div>`;
   }
@@ -16451,5 +16468,46 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
 })();
 
 </script>
+<style id="qrCuentasVisualCss">/* 11/12/2026 · cuentas visual */
+  .qf-top-r{ display:flex; align-items:center; gap:10px }
+  .qf-refresh{ border:1.5px solid #c3cddb; background:#fff; border-radius:9px; padding:7px 12px; font:inherit; font-size:.78rem; font-weight:800; color:var(--qr-vio); cursor:pointer; min-height:36px; box-shadow:0 1px 2px rgba(15,23,42,.06); transition:transform .12s, box-shadow .12s, border-color .12s }
+  .qf-refresh:hover{ border-color:var(--qr-vio); box-shadow:0 3px 8px rgba(15,23,42,.12); transform:translateY(-1px) }
+  .qf-refresh:active{ transform:translateY(1px); box-shadow:inset 0 2px 4px rgba(15,23,42,.1) }
+  .qf-refresh:disabled{ opacity:.6; cursor:wait; transform:none }
+  .qf-refresh:focus-visible, .qf-acc2 .qf-b:focus-visible{ outline:3px solid #2563eb; outline-offset:2px }
+  .qf-saldo.qf-saldo2{ display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:12px 22px; align-items:center }
+  .qf-saldo2 .qf-saldo-l{ min-width:0 }
+  .qf-saldo.qf-saldo2 b{ font-size:2.3rem; overflow-wrap:anywhere }
+  .qf-saldo2 .qf-aldia{ display:block; font-style:normal; font-size:.86rem; font-weight:700; color:#166534; margin-top:2px }
+  .qf-viejo{ border-left:1px solid rgba(15,23,42,.12); padding-left:22px; min-width:0 }
+  .qf-edad{ display:inline-block; font-size:.74rem; font-weight:800; padding:4px 11px; border-radius:99px; background:#f1f5f9; color:#475569; margin-bottom:6px }
+  .qf-edad.ojo{ background:#fef3c7; color:#92400e } .qf-edad.mal{ background:#fee2e2; color:#991b1b }
+  .qf-viejo strong{ display:block; font-size:.98rem; font-weight:800; color:var(--qr-tx); line-height:1.25 }
+  .qf-viejo i{ display:block; font-style:normal; font-size:.86rem; font-weight:700; color:var(--qr-vio); margin-top:3px; overflow-wrap:anywhere }
+  .qf-que{ font-size:1rem; font-weight:800; color:var(--qr-tx); margin:14px 0 8px }
+  .qf-acc.qf-acc2{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:10px }
+  .qf-acc2 .qf-b{ position:relative; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; text-align:left; gap:5px; padding:13px 34px 13px 15px; min-height:84px; border:1.5px solid #cfd6e4; border-radius:13px; background:#fff; color:var(--qr-tx); font:inherit; cursor:pointer; box-shadow:0 1px 2px rgba(15,23,42,.06), 0 3px 8px -2px rgba(15,23,42,.12); transition:transform .12s ease, box-shadow .12s ease, border-color .12s ease, background .12s ease }
+  .qf-acc2 .qf-b::after{ content:"›"; position:absolute; right:13px; top:9px; font-size:1.5rem; line-height:1; font-weight:800; color:var(--qr-vio); opacity:.85 }
+  .qf-acc2 .qf-b:hover{ transform:translateY(-2px); border-color:var(--qr-vio); box-shadow:0 8px 18px -6px rgba(108,99,255,.5), 0 2px 4px rgba(15,23,42,.08) }
+  .qf-acc2 .qf-b:active{ transform:translateY(1px); box-shadow:inset 0 2px 5px rgba(15,23,42,.14) }
+  .qf-acc2 .qf-b b{ display:block; font-size:.92rem; font-weight:800; line-height:1.25; color:inherit }
+  .qf-acc2 .qf-b small{ display:block; font-size:.76rem; font-weight:500; line-height:1.4; color:var(--qr-tx2) }
+  .qf-acc2 .qf-b.sec{ border-color:var(--qr-vio); color:var(--qr-vio) }
+  .qf-acc2 .qf-b.sec:hover{ background:var(--qr-vio-l) }
+  .qf-acc2 .qf-b.prim{ background:var(--qr-vio); border-color:var(--qr-vio); color:#fff }
+  .qf-acc2 .qf-b.prim small{ color:rgba(255,255,255,.9) } .qf-acc2 .qf-b.prim::after{ color:#fff }
+  .qf-acc2 .qf-b.prim:hover{ filter:brightness(1.06); color:#fff }
+  .qf-acc-rev .qf-b{ background:#f8fafc; border-color:#d9e0ea; min-height:76px }
+  .qf-acc-rev .qf-b b{ font-size:.86rem; color:#334155 } .qf-acc-rev .qf-b::after{ color:#64748b }
+  .qf-acc-rev .qf-b:hover{ background:#fff; border-color:var(--qr-vio) }
+  .qf-hist-nota.qf-imputa{ font-size:.76rem; color:var(--qr-tx2); margin:0 0 12px; line-height:1.5 }
+  .qf-libro th small{ display:block; font-size:.62rem; font-weight:700; letter-spacing:0; text-transform:none; color:#94a3b8; margin-top:1px }
+  .qf-pp{ display:inline-block; background:#fef3c7; color:#92400e; font-weight:800; padding:1px 7px; border-radius:99px; font-size:.66rem; margin-right:5px; vertical-align:middle }
+  .qc-tabla td.qc-dh{ color:#64748b }
+  @media (max-width:900px){ .qf-acc.qf-acc2{ grid-template-columns:repeat(2,minmax(0,1fr)) } .qf-acc2 .qf-b{ min-height:0; padding:11px 28px 11px 12px } .qf-acc2 .qf-b b{ font-size:.84rem } .qf-acc2 .qf-b small{ font-size:.7rem } .qf-acc2 .qf-b::after{ right:9px } }
+  @media (max-width:640px){ .qf-saldo.qf-saldo2{ grid-template-columns:1fr } .qf-viejo{ border-left:0; padding-left:0; border-top:1px solid rgba(15,23,42,.12); padding-top:10px } .qf-saldo.qf-saldo2 b{ font-size:1.9rem } .qf-top-r{ flex-direction:column-reverse; align-items:flex-end; gap:6px } }
+  @media (max-width:340px){ .qf-acc.qf-acc2{ grid-template-columns:1fr } }
+  @media (prefers-reduced-motion:reduce){ .qf-acc2 .qf-b, .qf-refresh{ transition:none } .qf-acc2 .qf-b:hover, .qf-refresh:hover, .qf-acc2 .qf-b:active{ transform:none } }
+</style>
 </body>
 </html>
