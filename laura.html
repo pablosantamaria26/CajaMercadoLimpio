@@ -8346,6 +8346,31 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
     const b = document.querySelector(".qf-refresh"); if (b) { b.disabled = true; b.textContent = "Actualizando…"; }
     try { window.qrFicha(clienteAbierto); } finally { const b2 = document.querySelector(".qf-refresh"); if (b2) { b2.disabled = false; b2.textContent = "↻ Actualizar la cuenta"; } }
   };
+  /* caja-ficha-en-vivo 13/12/2026 */
+  /* La cuenta abierta se actualiza sola cuando otro puesto (Admin autorizando una excepción, Facturación, Reparto) cambia recibos,
+     cobros, notas o la cuenta. Usa la escucha de cambios que la Caja ya tiene: sin consultas nuevas. Nunca mientras se escribe o
+     hay un formulario abierto, nunca con la pantalla oculta (lo hace al volver) y como mucho cada 8 s. */
+  (function () {
+    if (!(window.QRSrv && QRSrv.escuchar)) return;
+    let pend = false, ult = 0, timer = null;
+    const visible = () => { const v = document.getElementById("qv-cuentas"); return !!(clienteAbierto && v && v.style.display !== "none" && v.offsetParent !== null && !document.hidden); };
+    const ocupada = () => {
+      const a = document.activeElement;
+      if (a && a !== document.body && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return true;
+      const v = document.getElementById("qv-cuentas");
+      return !!(v && v.querySelector(".qf-fm input, .qf-fm select, .qf-fm textarea, .co-fm input, .co-fm select, form input"));
+    };
+    function intentar() {
+      clearTimeout(timer);
+      if (!pend || !visible()) return;
+      const falta = 8000 - (Date.now() - ult);
+      if (falta > 0 || ocupada()) { timer = setTimeout(intentar, Math.max(falta, 2500)); return; }
+      pend = false; ult = Date.now();
+      try { window.qrActualizarFicha(); } catch (e) {}
+    }
+    QRSrv.escuchar(["qr_recibos", "qr_cuenta_movs"], () => { pend = true; intentar(); });   // avisan desde la migración 070
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) intentar(); });
+  })();
 
   /* ── El libro: Fecha / Documento / Detalle / Debe / Haber / Saldo ──────
      Antes había DOS listas de lo mismo: un «historial» armado acá y el
