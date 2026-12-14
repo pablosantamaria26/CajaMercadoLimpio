@@ -16071,7 +16071,11 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
     Object.keys(abiertos).forEach(id => { const x = $(id); if (x && !x.innerHTML) x.innerHTML = abiertos[id]; });
   }
   const nombreCliente = () => (D && D.remitos[0] && D.remitos[0].nombre) || ((document.querySelector(".qf-nom") || {}).textContent || "").trim();
-  const waLink = f => "https://wa.me/?text=" + encodeURIComponent("Factura " + f.comprobante + " de Mercado Limpio\nCliente: " + nombreCliente() + "\nTotal: " + money(f.total) + "\nCAE: " + (f.cae || "") + (f.pdfUrl ? "\nPDF: " + f.pdfUrl : ""));
+  /* 14/12/2026 · link propio de la factura: el link que viaja por WhatsApp es facturas.mercadolimpio.ar/f/<nombre-del-pdf> (vista previa con logo, cliente y total;
+     botón al PDF). Si la URL no es la del storage conocido, se manda tal cual. */
+  const linkPublico = u => { const m = String(u || "").match(/\/facturas-pdf\/pdf\/([A-Za-z0-9_-]+)\.pdf(?:$|\?)/); return m ? "https://facturas.mercadolimpio.ar/f/" + m[1] : String(u || ""); };
+  window.qrFxLinkPublico = linkPublico;
+  const waLink = f => "https://wa.me/?text=" + encodeURIComponent("Factura " + f.comprobante + " de Mercado Limpio\nCliente: " + nombreCliente() + "\nTotal: " + money(f.total) + "\nCAE: " + (f.cae || "") + (f.pdfUrl ? "\n" + linkPublico(f.pdfUrl) : ""));
   /* Acciones de una factura emitida (las de siempre): nunca incluyen una nueva emisión. */
   function accionesFactura(f, num) {
     const env = f.emailStatus === "sent", hayMail = !!(f.emailTo || (D && D.ficha && D.ficha.email));
