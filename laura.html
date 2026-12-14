@@ -8808,8 +8808,10 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
           <button class="qf-b prim qf-ec-exp" onclick="qrEstadoCuentaExcel()">Descargar Excel</button>
           <button class="qf-b qf-ec-exp" onclick="qrEstadoCuentaImprimir()">Imprimir estado de cuenta</button>
         </div>
-        <div class="qf-fm-s" style="margin-top:10px">Para WhatsApp: el texto de abajo, listo para pegar.</div>
-        <div class="qf-row">
+        <div class="qf-fm-s" style="margin-top:10px">Para WhatsApp: abre el chat con el texto puesto (vos elegís a quién y lo revisás antes de enviar), o copialo. El texto está redactado para el cliente.</div>
+        <div class="qf-row qf-ec-wa">
+          <button class="qf-b prim qf-ec-exp" onclick="qrEstadoWhatsApp(0)">📲 WhatsApp · resumen</button>
+          <button class="qf-b prim qf-ec-exp" onclick="qrEstadoWhatsApp(1)">📲 WhatsApp · detalle</button>
           <button class="qf-b qf-ec-exp" onclick="qrCopiarEstado(0)">Copiar resumen</button>
           <button class="qf-b qf-ec-exp" onclick="qrCopiarEstado(1)">Copiar detalle</button>
         </div>
@@ -8828,12 +8830,12 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
     const T = (v, s) => ({ v: v == null ? "" : String(v), s: s || X.CELDA });
     const N = v => ({ v: Math.round((Number(v) || 0) * 100) / 100, s: X.PLATA_DEC });
     const filas = [
-      [{ v: "Estado de cuenta · " + (d.nombre || "Cliente " + d.id), s: X.TITULO }], [],
-      [{ v: "Cliente N° " + d.id, s: X.NOTA }],
+      [{ v: EMPRESA_EC + " · Estado de cuenta", s: X.TITULO }], [],
+      [{ v: "Cliente: " + (d.nombre || "Cliente " + d.id) + " · N° " + d.id, s: X.NOTA }],
       [{ v: "Período: " + periodoTxt(periodo) + " · generado el " + new Date().toLocaleString("es-AR"), s: X.NOTA }], [],
       [{ v: "Saldo anterior", s: X.ETIQUETA }, N(p.anterior)], [],
-      ["Fecha", "Documento", "Detalle", "Debe", "Haber", "Saldo"].map(h => ({ v: h, s: X.ENCABEZADO })),
-      ...p.movimientos.map(f => [{ v: new Date(f.fecha), s: X.FECHA }, T(f.tag + " " + f.doc), T(f.detalle), N(f.debe), N(f.haber), N(f.saldo)]),
+      ["Fecha", "Comprobante", "Detalle", "Suma (Debe)", "Descuenta (Haber)", "Saldo"].map(h => ({ v: h, s: X.ENCABEZADO })),
+      ...p.movimientos.map(f => [{ v: new Date(f.fecha), s: X.FECHA }, T(docCliente(f)), T(detalleCliente(f)), N(f.debe), N(f.haber), N(f.saldo)]),
     ];
     const rCab = 8;
     filas.push(["", "", "SALDO AL CIERRE", "", "", N(p.cierre)].map((v, i) => typeof v === "object" ? Object.assign({}, v, { s: i === 5 ? X.TOTAL_DEC : X.TOTAL_TXT }) : { v, s: X.TOTAL_TXT }));
@@ -8854,13 +8856,17 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
       h1{ font-size:15pt; margin:0 0 1mm } .sub{ font-size:9pt; color:#333; margin-bottom:5mm }
       table{ width:100%; border-collapse:collapse } th,td{ border:.5px solid #999; padding:1.6mm 2.2mm; text-align:left; font-size:9pt }
       th{ background:#eee } td.n,th.n{ text-align:right } tr{ break-inside:avoid }
-      .resumen{ display:flex; justify-content:space-between; margin:4mm 0; font-weight:700 }
+      .resumen{ display:flex; justify-content:space-between; gap:4mm; margin:4mm 0; font-weight:700; flex-wrap:wrap }
+      .memb{ display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #10233f; padding-bottom:3mm; margin-bottom:3mm }
+      .memb h1{ color:#10233f; letter-spacing:.2px } .rubro{ font-size:8.5pt; color:#444 } .doc{ text-align:right; font-size:13pt; font-weight:700; color:#10233f } .doc small{ font-size:8.5pt; font-weight:400; color:#444 }
+      .pie{ margin-top:6mm; font-size:8.5pt; color:#333; border-top:.5px solid #999; padding-top:2mm }
     </style></head><body>
-      <h1>Estado de cuenta</h1>
-      <div class="sub">${esc(d.nombre || "Cliente " + d.id)} · N° ${esc(d.id)} · Período: ${esc(periodoTxt(periodo))} · ${new Date().toLocaleDateString("es-AR")}</div>
-      <div class="resumen"><span>Saldo anterior: ${money2(p.anterior)}</span><span>Saldo al cierre del período: ${money2(p.cierre)}</span></div>
-      <table><thead><tr><th>Fecha</th><th>Documento</th><th>Detalle</th><th class="n">Debe</th><th class="n">Haber</th><th class="n">Saldo</th></tr></thead>
-      <tbody>${p.movimientos.map(f => `<tr><td>${dia(f.fecha)}</td><td>${esc(f.tag)} ${esc(f.doc)}</td><td>${esc(f.detalle)}</td><td class="n">${f.debe ? money2(f.debe) : ""}</td><td class="n">${f.haber ? money2(f.haber) : ""}</td><td class="n">${money2(f.saldo)}</td></tr>`).join("") || `<tr><td colspan="6">Sin movimientos en el período.</td></tr>`}</tbody></table>
+      <div class="memb"><div><h1>${esc(EMPRESA_EC)}</h1><div class="rubro">Distribuidora mayorista de artículos de limpieza</div></div><div class="doc">Estado de cuenta<br><small>${new Date().toLocaleDateString("es-AR")}</small></div></div>
+      <div class="sub"><b>Cliente:</b> ${esc(d.nombre || "Cliente " + d.id)} · N° ${esc(d.id)} · <b>Período:</b> ${esc(periodoTxt(periodo))}</div>
+      <div class="resumen"><span>Saldo anterior: ${money2(p.anterior)}</span><span>Saldo al cierre del período: ${money2(p.cierre)}</span><span>Saldo actual (hoy): ${money2(p.actual)}${p.actual < -0.009 ? " a favor del cliente" : p.actual <= 0.009 ? " · sin saldo pendiente" : ""}</span></div>
+      <table><thead><tr><th>Fecha</th><th>Comprobante</th><th>Detalle</th><th class="n">Suma</th><th class="n">Descuenta</th><th class="n">Saldo</th></tr></thead>
+      <tbody>${p.movimientos.map(f => `<tr><td>${dia(f.fecha)}</td><td>${esc(docCliente(f))}</td><td>${esc(detalleCliente(f))}</td><td class="n">${f.debe ? money2(f.debe) : ""}</td><td class="n">${f.haber ? money2(f.haber) : ""}</td><td class="n">${money2(f.saldo)}</td></tr>`).join("") || `<tr><td colspan="6">Sin movimientos en el período.</td></tr>`}</tbody></table>
+      <div class="pie">«Suma» es lo que se agrega a la cuenta (remitos); «Descuenta» es lo que la baja (pagos, notas de crédito, ajustes). Ante cualquier consulta, respondé por WhatsApp o escribinos a ${esc(CONTACTO_EC)}. ¡Gracias!</div>
     </body></html>`);
     w.document.close();
     setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 300);
@@ -8879,13 +8885,34 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
   /* 26/10/2026: con un período aplicado, el resumen da saldo anterior, movimientos y saldo al cierre;
      el detalle lista CADA movimiento del período (aunque el saldo final sea cero). Sin período, el texto
      de siempre sobre el saldo actual, y el detalle además lista los movimientos. */
+  /* 14/12/2026 · estado de cuenta para el cliente. Lo que recibe el cliente no lleva jerga contable ni anotaciones internas
+     (vendedor, tolerancias, comisión). Los números salen del mismo libro que la ficha. */
+  const EMPRESA_EC = "Mercado Limpio Distribuidora", CONTACTO_EC = "ventas@mercadolimpio.ar";
+  function docCliente(f) {
+    if (f.tipo === "remito") return "Remito " + f.doc;
+    if (f.tipo === "nc") return "Nota de crédito " + f.doc + (/devoluci/i.test(f.tag) ? " (devolución)" : "");
+    if (f.tipo === "recibo") return (f.debe > 0 ? "Contrarrecibo " : "Pago · recibo ") + f.doc;
+    return "Ajuste de saldo";
+  }
+  function detalleCliente(f) {
+    if (f.tipo === "ajuste") return f.debe > 0 ? "Diferencia menor regularizada" : "Diferencia menor a favor, dada por saldada";
+    if (f.tipo === "recibo") {
+      const partes = String(f.detalle || "").split(" · ");
+      const imput = /^imputado a /.test(partes[0]) ? partes[0].replace(/^imputado a /, "Aplicado a ") : (partes[0] === "quedó a cuenta" ? "A cuenta" : "");
+      const forma = partes.slice(1).find(x => /^(efectivo|transferencia|cheque|mercado ?pago|d[ée]bito|cr[ée]dito|tarjeta|dep[óo]sito)/i.test(x)) || "";
+      return [imput, forma].filter(Boolean).join(" · ");
+    }
+    return "";
+  }
+  window.qrEcDocCliente = docCliente; window.qrEcDetalleCliente = detalleCliente;
   function textoEstado(d, detallado, p) {
     const hoy = new Date().toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
-    let t = "*Mercado Limpio · Queruclor*\n";
+    const cierre = "\n\nAnte cualquier duda, respondé este mensaje. ¡Gracias!\n— " + EMPRESA_EC;
+    let t = "*" + EMPRESA_EC + "*\n";
     t += "Estado de cuenta al " + hoy + "\n";
-    t += (d.nombre ? d.nombre : "Cliente " + d.id) + " (N° " + d.id + ")\n";
+    t += "Cliente: " + (d.nombre ? d.nombre : "Cliente " + d.id) + " · N° " + d.id + "\n";
     const conPeriodo = p && (p.desde || p.hasta);
-    const lineaMov = f => "• " + dia(f.fecha) + " · " + f.tag + " " + f.doc + " — " + (f.debe ? "debe " + money2(f.debe) : "haber " + money2(f.haber)) + " (saldo " + money2(f.saldo) + ")\n";
+    const lineaMov = f => "• " + dia(f.fecha) + " · " + docCliente(f) + " · " + (f.debe ? "suma " + money2(f.debe) : "descuenta " + money2(f.haber)) + " → saldo " + money2(f.saldo) + "\n";
     if (conPeriodo) {
       t += "Período: " + periodoTxt(p) + "\n\n";
       t += "Saldo anterior: " + money2(p.anterior) + "\n";
@@ -8893,48 +8920,48 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
         t += p.movimientos.length ? "Movimientos del período:\n" + p.movimientos.map(lineaMov).join("") : "Sin movimientos en el período.\n";
       } else t += p.movimientos.length + " movimiento" + (p.movimientos.length === 1 ? "" : "s") + " en el período\n";
       t += "*Saldo al cierre del período: " + money2(p.cierre) + "*" + (Math.abs(p.cierre) <= 0.009 ? " (sin saldo pendiente)" : p.cierre < 0 ? " a favor del cliente" : "");
-      return t;
+      return t + cierre;
     }
     if (detallado && p && p.movimientos.length) t += "\nMovimientos:\n" + p.movimientos.map(lineaMov).join("");
 
     if (d.saldo <= 0.009) {
       t += d.saldo < -0.009 ? "\n✅ *Tenés " + money2(-d.saldo) + " a favor.*" : "\n✅ *No tenés saldo pendiente.* ¡Gracias!";
-      return t;
+      return t + cierre;
     }
 
-    /* Los ajustes son internos: corrigen el saldo pero no son un
-       comprobante que el cliente tenga. Mandarle «AJ-84027361» en el
-       resumen es pedirle que pregunte qué es eso. Se cuentan aparte y se
-       muestran como una sola línea. */
-    const esAjuste = p => !!p.ajuste || /^AJ-/.test(String(p.comprobante || ""));
-    const comprobantes = d.pend.filter(p => !esAjuste(p));
+    /* Los ajustes son internos: corrigen el saldo pero no son un comprobante que el cliente tenga.
+       Se cuentan aparte y se muestran como una sola línea. */
+    const esAjuste = q => !!q.ajuste || /^AJ-/.test(String(q.comprobante || ""));
+    const comprobantes = d.pend.filter(q => !esAjuste(q));
     const ajustes = d.pend.filter(esAjuste);
     const totalAjustes = ajustes.reduce((a, x) => a + x.saldo, 0);
-    const viejo = comprobantes.slice()
-      .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))[0];
+    const viejo = comprobantes.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))[0];
 
     if (detallado) {
-      t += "\nComprobantes sin saldar:\n";
-      for (const p of comprobantes.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))) {
-        t += "• " + p.comprobante + " del " + dia(p.fecha) +
-          " — " + money2(p.saldo) + "\n";
+      t += "\nPendiente de pago:\n";
+      for (const q of comprobantes.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))) {
+        t += "• Remito " + q.comprobante + " del " + dia(q.fecha) + " · " + money2(q.saldo) + "\n";
       }
-      if (Math.abs(totalAjustes) > 0.009) {
-        t += "• Ajustes de cuenta — " + money2(totalAjustes) + "\n";
-      }
+      if (Math.abs(totalAjustes) > 0.009) t += "• Ajustes de saldo · " + money2(totalAjustes) + "\n";
     } else {
-      t += "\n" + comprobantes.length + " comprobante(s) sin saldar";
-      if (viejo) t += ", el más viejo del " + dia(viejo.fecha);
+      t += "\n" + comprobantes.length + " remito" + (comprobantes.length === 1 ? "" : "s") + " pendiente" + (comprobantes.length === 1 ? "" : "s") + " de pago";
+      if (viejo) t += ", el más antiguo del " + dia(viejo.fecha);
       t += ".\n";
-      if (Math.abs(totalAjustes) > 0.009) {
-        t += "Incluye ajustes por " + money2(totalAjustes) + ".\n";
-      }
+      if (Math.abs(totalAjustes) > 0.009) t += "Incluye ajustes de saldo por " + money2(totalAjustes) + ".\n";
     }
 
-    t += "\n💰 *Total: " + money2(d.saldo) + "*";
-    if (d.venc.length) t += "\n\n⚠️ " + d.venc.length + " con más de 30 días.";
-    return t;
+    t += "\n💰 *Total pendiente: " + money2(d.saldo) + "*";
+    if (d.venc.length) t += "\n\n⚠️ " + (d.venc.length === 1 ? "Hay 1 comprobante" : "Hay " + d.venc.length + " comprobantes") + " con más de 30 días de emitido.";
+    return t + cierre;
   }
+  /* Abre WhatsApp con el texto puesto y SIN destinatario: Laura elige a quién y decide si lo manda. */
+  window.qrEstadoWhatsApp = function (cual) {
+    if (pendienteEc()) return alert("Hay cambios de fecha sin aplicar. Tocá «Aplicar período» o «Descartar cambios» antes de enviar.");
+    const t = (window.__qrEstados || [])[cual] || "";
+    const pre = $("qfPre");
+    if (pre) { pre.textContent = t; pre.dataset.cual = String(cual); }
+    window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
+  };
 
   /* ── La foto de la cartera ────────────────────────────────────────
      Antes de buscar a nadie hay que poder ver cómo viene la cosa. Tres
