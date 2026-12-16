@@ -13261,7 +13261,43 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
   /* ── El texto que acompaña ────────────────────────────────────────
      Va en el cuerpo del WhatsApp o del mail. Se banca solo: si el
      archivo no llega a adjuntarse, el mensaje igual dice lo esencial. */
+  /* 16/12/2026 · link propio del recibo (facturas.mercadolimpio.ar/r/<pdf> y /nc/<pdf>, migración 073).
+     La primera vez que se comparte, el PDF se publica por el Worker (PUT /local/documento/<tipo>/<ref>) y el link queda en memoria;
+     después el Worker lo devuelve sin volver a subir nada (GET). El texto que viaja lleva «Verlo en línea: …». Si el Worker no
+     responde, se manda como siempre, sin link: publicar nunca frena un envío. Los remitos no se publican (van por la factura). */
+  const enlaces = {};
+  const refDe = (tipo, o) => String(o.id || (tipo === "nc" ? (o.comprobante ? "nc|" + o.comprobante : "") : (o.numero || "")));
+  async function linkPublico(tipo, o) {
+    if (tipo !== "recibo" && tipo !== "nc") return null;
+    const ref = refDe(tipo, o); if (!ref) return null;
+    const k = tipo + "|" + ref; if (enlaces[k]) return enlaces[k];
+    const base = (typeof window !== "undefined" && window.QR_PROD_API) || "";
+    const tok = (typeof QRSrv !== "undefined" && QRSrv.token && QRSrv.token()) || "";
+    const H = tok ? { "X-QR-Token": tok } : {};
+    const url = base + "/local/documento/" + tipo + "/" + encodeURIComponent(ref);
+    let r = await fetch(url, { headers: H, cache: "no-store" });
+    let j = r.ok ? await r.json().catch(() => null) : null;
+    if (!(j && j.ok && j.link)) {
+      const { doc } = await armar(tipo, o);
+      const b64 = await new Promise((ok, mal) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1] || ""); fr.onerror = () => mal(new Error("no se pudo leer el PDF")); fr.readAsDataURL(doc.blob()); });
+      const esAjuste = tipo === "nc" && (o.ajuste || o.motivo === "ajuste");
+      const datos = tipo === "recibo"
+        ? { numero: o.numero || "", cliente_id: o.cliente_id, cliente_nombre: o.cliente_nombre, fecha: o.fecha, importe: Number(o.importe) || 0, forma: o.forma || "efectivo",
+            detalle: { imputaciones: (o.imputaciones || []).map(i => ({ comprobante: i.comprobante, importe: Number(i.importe) || 0 })), sobrante: Number(o.sobrante) || 0 } }
+        : { numero: o.comprobante || "", cliente_id: o.cliente_id, cliente_nombre: o.cliente_nombre, fecha: o.fecha, importe: Math.abs(Number(o.total) || 0), forma: esAjuste ? "ajuste" : (o.motivo || "devolucion"),
+            detalle: { remito: o.remito || null, detalle: o.detalle || null } };
+      r = await fetch(url, { method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, H), body: JSON.stringify(Object.assign({ pdf_base64: b64 }, datos)) });
+      j = r.ok ? await r.json().catch(() => null) : null;
+    }
+    if (!(j && j.ok && j.link)) throw new Error((j && j.motivo) || "no se pudo publicar el documento");
+    enlaces[k] = j.link; return j.link;
+  }
+  const conLink = async (tipo, o) => { try { await linkPublico(tipo, o); } catch (e) { /* sin link se manda como antes */ } };
   function texto(tipo, o) {
+    const t = textoSinLink(tipo, o), k = (tipo === "recibo" || tipo === "nc") ? tipo + "|" + refDe(tipo, o) : "";
+    return k && enlaces[k] ? t + "\n\nVerlo en línea: " + enlaces[k] : t;
+  }
+  function textoSinLink(tipo, o) {
     const e = empresa();
     const quien = o.cliente_nombre || ("Cliente " + o.cliente_id);
 
@@ -13339,6 +13375,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
   /* ── Compartir con el archivo adjunto ─────────────────────────────
      El camino bueno: el menú del sistema, con el PDF de verdad. */
   async function compartir(tipo, o) {
+    await conLink(tipo, o);
     const { doc, nombre } = await armar(tipo, o);
     const file = new File([doc.blob()], nombre, { type: "application/pdf" });
     if (!puedeCompartirArchivos()) return false;
@@ -13356,6 +13393,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
      compu se baja el archivo y se abre el chat con el texto puesto:
      wa.me no adjunta, así que se adjunta el archivo recién bajado. */
   async function whatsapp(tipo, o, telefono) {
+    await conLink(tipo, o);
     if (await compartir(tipo, o)) return "compartido";
     const nombre = await descargar(tipo, o);
     const t = texto(tipo, o);
@@ -13367,6 +13405,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
   /* ── Mail ─────────────────────────────────────────────────────────
      Mismo criterio. `mailto:` tampoco adjunta. */
   async function email(tipo, o, destino) {
+    await conLink(tipo, o);
     const e = empresa();
     const asunto = (tipo === "recibo" ? "Recibo" : tipo === "nc" ? "Nota de crédito" : "Factura") +
       (o.numero || o.comprobante ? " N° " + (o.numero || o.comprobante) : "") +
@@ -13384,11 +13423,13 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
      prometer «Enviar por WhatsApp · el PDF va adjunto» no era cierto en todos los casos. Estos dos hacen
      siempre lo mismo: bajan el PDF y abren el chat o el correo con el texto; el PDF se adjunta a mano. */
   async function whatsappBajando(tipo, o, telefono) {
+    await conLink(tipo, o);
     const nombre = await descargar(tipo, o);
     window.open("https://wa.me/" + (telefono ? String(telefono).replace(/\D/g, "") : "") + "?text=" + encodeURIComponent(texto(tipo, o)), "_blank");
     return nombre;
   }
   async function emailBajando(tipo, o, destino) {
+    await conLink(tipo, o);
     const e = empresa();
     const asunto = (tipo === "recibo" ? "Recibo" : tipo === "nc" ? "Nota de crédito" : "Factura") +
       (o.numero || o.comprobante ? " N° " + (o.numero || o.comprobante) : "") + " · " + e.nombre;
@@ -13399,7 +13440,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
   }
 
   global.Comprobante = {
-    recibo, notaCredito, remito, armar, texto,
+    recibo, notaCredito, remito, armar, texto, linkPublico,
     descargar, ver, compartir, whatsapp, email, whatsappBajando, emailBajando,
     puedeCompartirArchivos, empresa, pesosEnLetras, nombreArchivo, dibujarLogo,
   };
@@ -13518,6 +13559,8 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
             <span>↗</span><b>Abrir en otra pestaña</b><i>Para verlo grande o imprimirlo</i></button>
           <button class="qd-b" onclick="qrDocBajar('${tipo}','${esc(id)}')">
             <span>⬇</span><b>Descargar PDF</b><i>Queda en el celular o la compu</i></button>
+          ${tipo === "recibo" || tipo === "nc" ? `<button class="qd-b" id="qdLink" onclick="qrDocLink('${tipo}','${esc(id)}')">
+            <span>🔗</span><b>Copiar el link</b><i>Página propia con los datos y el PDF (facturas.mercadolimpio.ar). WhatsApp y mail ya lo llevan.</i></button>` : ""}
           ${movil ? `<button class="qd-b" onclick="qrDocCompartir('${tipo}','${esc(id)}')">
             <span>⇪</span><b>Compartir el PDF</b>
             <i>Abre el menú de compartir del equipo: elegís WhatsApp, mail u otra app (si están instaladas). El PDF va adjunto.</i></button>` : ""}
@@ -13562,6 +13605,8 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
 
   window.qrDocVer = (t, id) => con(t, id, Comprobante.ver);
   window.qrDocBajar = (t, id) => con(t, id, Comprobante.descargar, n => "Bajado: " + n);
+  /* 16/12/2026 · link propio del recibo: el link se consigue (o se publica) y se copia al portapapeles; el aviso lo muestra por si copiar no anduvo. */
+  window.qrDocLink = (t, id) => con(t, id, async (tipo, o) => { const l = await Comprobante.linkPublico(tipo, o); if (!l) throw new Error("este comprobante no tiene link"); try { await navigator.clipboard.writeText(l); } catch (e) {} const b = $("qdLink"); if (b) { const i = b.querySelector("i"); if (i) i.textContent = l; } return l; }, l => "Link copiado: " + l);
   window.qrDocWa = (t, id) => con(t, id, Comprobante.whatsappBajando, () => "Se bajó el PDF — adjuntalo en el chat");
   window.qrDocMail = (t, id) => con(t, id, Comprobante.emailBajando, () => "Se bajó el PDF — adjuntalo al mail");
   window.qrDocCompartir = (t, id) => con(t, id, Comprobante.compartir, ok => ok ? "Listo" : "Este equipo no pudo abrir el menú de compartir: usá «bajar el PDF».");
@@ -16100,7 +16145,8 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
   const nombreCliente = () => (D && D.remitos[0] && D.remitos[0].nombre) || ((document.querySelector(".qf-nom") || {}).textContent || "").trim();
   /* 14/12/2026 · link propio de la factura: el link que viaja por WhatsApp es facturas.mercadolimpio.ar/f/<nombre-del-pdf> (vista previa con logo, cliente y total;
      botón al PDF). Si la URL no es la del storage conocido, se manda tal cual. */
-  const linkPublico = u => { const m = String(u || "").match(/\/facturas-pdf\/pdf\/([A-Za-z0-9_-]+)\.pdf(?:$|\?)/); return m ? "https://facturas.mercadolimpio.ar/f/" + m[1] : String(u || ""); };
+  /* 16/12/2026 · link propio del recibo: la factura va con el link corto /<pv>-<nro>-<clave> (la clave es el primer sufijo del nombre del PDF). */
+  const linkPublico = u => { const m = String(u || "").match(/\/facturas-pdf\/pdf\/([A-Za-z0-9_-]+)\.pdf(?:$|\?)/); if (!m) return String(u || ""); const c = m[1].match(/^[A-Za-z]+_(\d{1,5})-(\d{1,8})_([A-Za-z0-9]{6,12})_[A-Za-z0-9]+$/); return c ? "https://facturas.mercadolimpio.ar/" + Number(c[1]) + "-" + Number(c[2]) + "-" + c[3] : "https://facturas.mercadolimpio.ar/f/" + m[1]; };
   window.qrFxLinkPublico = linkPublico;
   const waLink = f => "https://wa.me/?text=" + encodeURIComponent("Factura " + f.comprobante + " de Mercado Limpio\nCliente: " + nombreCliente() + "\nTotal: " + money(f.total) + "\nCAE: " + (f.cae || "") + (f.pdfUrl ? "\n" + linkPublico(f.pdfUrl) : ""));
   /* Acciones de una factura emitida (las de siempre): nunca incluyen una nueva emisión. */
