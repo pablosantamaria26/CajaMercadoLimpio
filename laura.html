@@ -197,7 +197,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
      Se descartan solas ante CUALQUIER escritura (recibo, cierre, pago…), cualquier cambio avisado por el servidor o «Actualizar»:
      nunca se muestra un total viejo después de una operación. Si algo no está precargado, se pide como siempre. */
   var pre = {}, kvPre = {}, epoca = 0, PRE_TTL = 45000, KV_TTL = 20000, enVuelo = {}, ultimaLectura = 0;   // kvPre: claves compartidas (p. ej. las rendiciones de Habituales), con memoria más corta
-  var LECT_RPC = /^qr_(rendiciones_resumen|cobros_inconsistentes|liquidaciones|comisiones_abierto|comision_abierta_de|saldo|saldo_anterior|pendientes|cuentas_lista|avisos|dev_bandeja|descuentos_lista)$/;   // el detalle de una rendición y la conciliación de un recibo NO se guardan: siempre frescos al confirmar
+  var LECT_RPC = /^qr_(rendiciones_resumen|cobros_inconsistentes|liquidaciones|comisiones_abierto|comision_abierta_de|saldo|saldo_anterior|pendientes|cuentas_lista|avisos|dev_bandeja|descuentos_lista|descuento_remitos_cliente)$/;   // el detalle de una rendición y la conciliación de un recibo NO se guardan: siempre frescos al confirmar
   var PRE_GET = /^(qr_cobros|qr_cuenta_movs|qr_recibos|qr_ciclos|qr_comision_movs|qr_rendiciones|qr_notas_credito)$/;
   /* Cambios que NO afectan a lo guardado (stock, pedidos, armado, impresión…) no lo descartan: así la memoria sirve aunque el resto del sistema esté en movimiento. */
   var IRRELEVANTE = /^(pedidos|items_pedido|qr_stock|qr_estado|qr_bultos|qr_movimientos|qr_lotes|qr_lotes_estado|qr_prep_ops|qr_prep_lote_sel|qr_bloques|qr_imp_trabajos|qr_imp_agentes|qr_publicados|qr_cambios_articulo|qr_articulos|qr_despachos|qr_recepciones)$/;
@@ -5181,6 +5181,26 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
     margin-bottom:8px; outline:none; background:#fff; color:var(--qr-tx); transition:.15s }
   .qf-fm input:focus, .qf-fm select:focus{ border-color:var(--qr-vio) }
   .qf-row{ display:flex; gap:8px } .qf-row > *{ flex:1 }
+  /* 17/12/2026 · nota de crédito por artículo del remito */
+  .qnca .qnca-lab{ display:block; font-size:.74rem; font-weight:700; color:var(--qr-tx2); margin:2px 0 4px }
+  .qnca-arts{ display:flex; flex-direction:column; gap:8px; margin:10px 0 }
+  .qnca-a{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 12px; align-items:baseline; width:100%; text-align:left; padding:12px 14px;
+    border:2px solid var(--qr-ln); border-radius:12px; background:#fff; color:var(--qr-tx); font:inherit; cursor:pointer }
+  .qnca-a:hover{ border-color:var(--qr-vio) } .qnca-a:focus-visible{ outline:3px solid var(--qr-vio); outline-offset:2px }
+  .qnca-a.sel{ border-color:var(--qr-vio); background:#f5f3ff; border-bottom-left-radius:0; border-bottom-right-radius:0 }
+  .qnca-a.off{ opacity:.55; cursor:default; background:var(--qr-ln2) } .qnca-a.off:hover{ border-color:var(--qr-ln) }
+  .qnca-n{ font-weight:800; font-size:.86rem; overflow-wrap:anywhere } .qnca-p{ font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap }
+  .qnca-p small{ font-weight:600; color:var(--qr-tx2) } .qnca-q{ grid-column:1 / -1; color:var(--qr-tx2); font-size:.74rem }
+  .qnca-det{ margin-top:-8px; border:2px solid var(--qr-vio); border-top:0; border-radius:0 0 12px 12px; background:#fff; padding:12px 14px; display:flex; flex-direction:column; gap:10px }
+  .qnca-fila{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px } .qnca-fila .qnca-lab{ margin:0; min-width:130px; font-size:.8rem; color:var(--qr-tx) }
+  .qnca-step{ display:flex; align-items:center; gap:6px } .qnca-step button{ width:42px; height:42px; border-radius:10px; border:2px solid var(--qr-ln); background:#fff; font-size:1.3rem; font-weight:800; cursor:pointer; color:var(--qr-tx) }
+  .qnca-step button:hover{ border-color:var(--qr-vio) } .qnca .qnca-step input{ width:74px; text-align:center; font-size:1.1rem; font-weight:800; font-variant-numeric:tabular-nums; -moz-appearance:textfield; appearance:textfield }
+  .qnca-step input::-webkit-inner-spin-button, .qnca-step input::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0 }
+  .qnca-max{ color:var(--qr-tx2); font-size:.72rem }
+  .qnca-mot{ display:flex; flex-wrap:wrap; gap:6px } .qnca-mot button{ padding:8px 12px; border-radius:999px; border:2px solid var(--qr-ln); background:#fff; font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; color:var(--qr-tx) }
+  .qnca-mot button.on{ border-color:var(--qr-vio); background:var(--qr-vio); color:#fff }
+  .qnca-go{ width:100%; padding:13px 10px; font-size:.95rem; font-weight:800 } .qnca-cuenta{ color:var(--qr-tx2); font-size:.74rem; font-variant-numeric:tabular-nums }
+  .qnca-otro{ margin-top:10px; background:none; border:0; padding:4px 0; color:var(--qr-vio); font:inherit; font-size:.78rem; font-weight:700; text-decoration:underline; cursor:pointer }
 
   .qf-pre{ background:#fff; border:1px solid var(--qr-ln); border-radius:11px; padding:12px;
     font-size:.72rem; line-height:1.7; white-space:pre-wrap; margin:10px 0 0;
@@ -8310,7 +8330,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
         <div class="qf-acc qf-acc2 qf-acc-hab" role="group" aria-label="Acciones habituales">
           <button type="button" class="qf-b prim" onclick="qrCobroOficina()"><b>Registrar cobro en oficina y emitir recibo</b><small>Para un pago que ya recibiste. Si fue por transferencia, adjuntá la foto o el PDF del comprobante.</small></button>
           <button type="button" class="qf-b sec" onclick="qrEstadoCuenta()"><b>Ver o compartir el estado de cuenta</b><small>Elegí el período para imprimir, descargar en Excel o preparar el resumen para WhatsApp.</small></button>
-          <button type="button" class="qf-b sec" onclick="qrNuevaNC()"><b>Emitir nota de crédito</b><small>Para corregir un precio o una bonificación. Si hubo devolución, usá Devoluciones y notas.</small></button>
+          <button type="button" class="qf-b sec" onclick="qrNuevaNC()"><b>Emitir nota de crédito</b><small>Se rompió, venció o faltó algo: elegís el artículo del remito y las unidades, y el importe sale solo.</small></button>
         </div>
         <div class="qf-acc qf-acc2 qf-acc-rev" role="group" aria-label="Revisión y facturación">
           <button type="button" class="qf-b" onclick="qrNuevoRecibo()"><b>Pedir revisión de un cobro fuera del reparto</b><small>Mandá el caso a Administración. No emite un recibo ni cambia el saldo.</small></button>
@@ -8561,11 +8581,124 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
   }
 
   /* ── Nota de crédito ──────────────────────────────────────────── */
+  /* ── 17/12/2026 · nota de crédito por artículo del remito (migración 078) ──────────────────────────────────────
+     Muestra el último remito con sus renglones; Laura toca el artículo, pone las unidades y qué pasó. El importe lo calcula la
+     base con el precio del remito (qr_descuento_caja) y la nota de ajuste sale del talonario único. Sin ARCA. */
+  let NCA = null;
+  const MOT_NCA = [["roto", "Roto / abierto"], ["vencido", "Vencido"], ["falto", "Faltó"], ["otro", "Otro"]];
+  const opNCA = () => "caja|desc|" + Date.now().toString(36) + "|" + Math.random().toString(36).slice(2, 8);
+  const remNCA = () => NCA && NCA.remitos[NCA.k];
+  const artNCA = () => { const r = remNCA(); return r && NCA.ean ? (r.articulos || []).find(a => a.ean === NCA.ean) : null; };
+  const nUds = n => n + (Number(n) === 1 ? " unidad" : " unidades");
+  function cargarNCA(k) {
+    let R = null;
+    try { R = QRSrv.rpc("qr_descuento_remitos_cliente", { p_cliente: String(clienteAbierto) }); } catch (e) { R = null; }
+    if (!R || !R.remitos || !R.remitos.length) return false;
+    NCA = { remitos: R.remitos, k: Math.min(k || 0, R.remitos.length - 1), ean: null, cant: 1, motivo: "roto", op: opNCA() };
+    return true;
+  }
+  function pintarNCA() {
+    const r = remNCA(); if (!r) return;
+    const a = artNCA();
+    const filas = (r.articulos || []).map(x => {
+      const sinCargo = !(Number(x.precio_unit) > 0), agotado = !(Number(x.disponibles) > 0);
+      const off = sinCargo || agotado, sel = a && a.ean === x.ean;
+      const extra = [Number(x.devueltas) > 0 ? "devueltas " + x.devueltas : "", Number(x.descontadas) > 0 ? "ya descontadas " + x.descontadas : ""].filter(Boolean).join(" · ");
+      const btn = `<button type="button" class="qnca-a${sel ? " sel" : ""}${off ? " off" : ""}" ${off ? "disabled" : ""} onclick="qrNcaArt('${esc(x.ean)}')">
+          <span class="qnca-n">${esc(x.articulo)}</span>
+          <span class="qnca-p">${sinCargo ? "sin cargo" : money2(x.precio_unit) + "<small> c/u</small>"}</span>
+          <small class="qnca-q">Llevó ${nUds(x.unidades)}${extra ? " · " + esc(extra) : ""}${agotado && !sinCargo ? " · no queda nada para descontar" : ""}</small>
+        </button>`;
+      if (!sel) return btn;
+      const tot = Number(x.precio_unit) * NCA.cant;
+      return btn + `<div class="qnca-det">
+          <div class="qnca-fila"><span class="qnca-lab">¿Cuántas unidades?</span>
+            <div class="qnca-step"><button type="button" aria-label="Una menos" onclick="qrNcaCant(-1)">−</button>
+              <input id="qncaCant" type="number" inputmode="numeric" min="1" max="${esc(x.disponibles)}" value="${NCA.cant}" oninput="qrNcaCantIn(this.value)" aria-label="Unidades">
+              <button type="button" aria-label="Una más" onclick="qrNcaCant(1)">+</button></div>
+            <small class="qnca-max">hasta ${esc(x.disponibles)}</small></div>
+          <div class="qnca-fila"><span class="qnca-lab">¿Qué pasó?</span>
+            <div class="qnca-mot" role="radiogroup">${MOT_NCA.map(([v, t]) => `<button type="button" role="radio" aria-checked="${NCA.motivo === v}" class="${NCA.motivo === v ? "on" : ""}" onclick="qrNcaMot('${v}')">${t}</button>`).join("")}</div></div>
+          <input id="qncaNota" placeholder="Detalle (opcional): por ejemplo «avisó Nico en el depósito»" maxlength="200" value="${esc(NCA.nota || "")}" oninput="qrNcaNota(this.value)">
+          <button type="button" class="qf-b prim qnca-go" id="qncaGo" onclick="qrNcaEmitir()">Emitir nota de crédito por ${money2(tot)}</button>
+          <small class="qnca-cuenta" id="qncaCuenta">${nUds(NCA.cant)} × ${money2(x.precio_unit)} = ${money2(tot)} · sobre el remito ${esc(r.remito)}</small>
+        </div>`;
+    }).join("");
+    $("qf-form").innerHTML = `
+      <div class="qf-fm qnca">
+        <div class="qf-fm-t">Nota de crédito</div>
+        <div class="qf-fm-s">Tocá el artículo que se rompió, venció o faltó y poné cuántas unidades. El importe sale del remito.</div>
+        <label class="qnca-lab" for="qncaRem">Remito</label>
+        <select id="qncaRem" onchange="qrNcaRemito(this.value)">
+          ${NCA.remitos.map((x, i) => `<option value="${i}" ${i === NCA.k ? "selected" : ""}>${esc(x.remito)} · ${dia(x.fecha)} · ${money2(x.total)}${i === 0 ? " (el último)" : ""}</option>`).join("")}
+        </select>
+        <div class="qnca-arts">${filas}</div>
+        <div class="qf-row"><button type="button" class="qf-b" onclick="qrCancelarForm()">Cancelar</button></div>
+        <button type="button" class="qnca-otro" onclick="qrNuevaNCImporte()">Otra nota por importe (bonificación o error de precio)</button>
+      </div>`;
+  }
+  function cuentaNCA() {
+    const a = artNCA(), r = remNCA(); if (!a) return;
+    const tot = Number(a.precio_unit) * NCA.cant;
+    const g = $("qncaGo"), c = $("qncaCuenta");
+    if (g) g.textContent = "Emitir nota de crédito por " + money2(tot);
+    if (c) c.textContent = nUds(NCA.cant) + " × " + money2(a.precio_unit) + " = " + money2(tot) + " · sobre el remito " + r.remito;
+  }
   window.qrNuevaNC = function () {
+    if (!(window.QR_LOCAL && window.QRSrv) || !cargarNCA(0)) return qrNuevaNCImporte();   // sin remitos de Queruclor: la nota por importe
+    pintarNCA();
+  };
+  window.qrNcaRemito = function (k) { NCA.k = Number(k) || 0; NCA.ean = null; NCA.cant = 1; NCA.op = opNCA(); pintarNCA(); };
+  window.qrNcaArt = function (ean) {
+    NCA.ean = NCA.ean === ean ? null : ean; NCA.cant = 1; NCA.op = opNCA(); pintarNCA();
+    const i = $("qncaCant"); if (i) try { i.focus(); i.select(); } catch (e) {}
+  };
+  window.qrNcaCant = function (d) {
+    const a = artNCA(); if (!a) return;
+    NCA.cant = Math.max(1, Math.min(Number(a.disponibles) || 1, NCA.cant + d)); NCA.op = opNCA();
+    const i = $("qncaCant"); if (i) i.value = NCA.cant;
+    cuentaNCA();
+  };
+  window.qrNcaCantIn = function (v) {
+    const a = artNCA(); if (!a) return;
+    const n = Math.floor(Number(v));
+    if (!(n >= 1)) return;                                          // vacío mientras escribe: se deja
+    NCA.cant = Math.min(Number(a.disponibles) || 1, n); NCA.op = opNCA();
+    if (n > NCA.cant) { const i = $("qncaCant"); if (i) i.value = NCA.cant; }
+    cuentaNCA();
+  };
+  window.qrNcaMot = function (m) { NCA.motivo = m; NCA.op = opNCA(); pintarNCA(); };
+  window.qrNcaNota = function (v) { NCA.nota = v; };
+  let ncaEnCurso = false;
+  window.qrNcaEmitir = function () {
+    const a = artNCA(), r = remNCA(); if (!a || !r || ncaEnCurso) return;
+    const i = $("qncaCant"), n = Math.floor(Number(i && i.value));
+    if (!(n >= 1)) return alert("Poné cuántas unidades (1 o más).");
+    if (n > Number(a.disponibles)) return alert("Del remito " + r.remito + " quedan " + a.disponibles + " para descontar de este artículo.");
+    if (n !== NCA.cant) { NCA.cant = n; NCA.op = opNCA(); }
+    const tot = Number(a.precio_unit) * n, mot = (MOT_NCA.find(m => m[0] === NCA.motivo) || [, ""])[1];
+    if (!confirm("Nota de crédito por " + money2(tot) + "\n\n" + nUds(n) + " de " + a.articulo + " (" + mot.toLowerCase() + ")\nsobre el remito " + r.remito + ".\n\n¿La emito?")) return;
+    ncaEnCurso = true;
+    let res;
+    try {
+      res = QRSrv.rpc("qr_descuento_caja", { o: { op: NCA.op, cliente_id: String(clienteAbierto), remito: r.remito, ean: a.ean, cantidad: n,
+        motivo: NCA.motivo, nota: (NCA.nota || "").trim(), quien: "LAURA" } });
+    } catch (e) { ncaEnCurso = false; return alert("NO se emitió (sin conexión): " + e.message + ".\nVolvé a tocar el botón: no se duplica."); }
+    ncaEnCurso = false;
+    if (!res || !res.ok) {
+      alert((res && res.motivo) || "No se pudo emitir la nota.");
+      const k = NCA.k, ean = NCA.ean; if (cargarNCA(k)) { NCA.ean = ean; pintarNCA(); }   // datos frescos (otro pudo descontar)
+      return;
+    }
+    NCA = null;
+    pintarFicha();
+    if (window.showToast) showToast("Nota de crédito " + (res.nc || "") + " por " + money2(res.importe), true);
+  };
+  window.qrNuevaNCImporte = function () {
     const d = datos(clienteAbierto);
     $("qf-form").innerHTML = `
       <div class="qf-fm">
-        <div class="qf-fm-t">Nota de crédito</div>
+        <div class="qf-fm-t">Nota de crédito por importe</div>
         <div class="qf-fm-s">Baja el saldo contra un comprobante. Para una devolución o
           un error de precio.</div>
         <select id="qfRemito">
