@@ -197,7 +197,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
      Se descartan solas ante CUALQUIER escritura (recibo, cierre, pago…), cualquier cambio avisado por el servidor o «Actualizar»:
      nunca se muestra un total viejo después de una operación. Si algo no está precargado, se pide como siempre. */
   var pre = {}, kvPre = {}, epoca = 0, PRE_TTL = 45000, KV_TTL = 20000, enVuelo = {}, ultimaLectura = 0;   // kvPre: claves compartidas (p. ej. las rendiciones de Habituales), con memoria más corta
-  var LECT_RPC = /^qr_(rendiciones_resumen|cobros_inconsistentes|liquidaciones|comisiones_abierto|comision_abierta_de|saldo|saldo_anterior|pendientes|cuentas_lista|avisos|dev_bandeja)$/;   // el detalle de una rendición y la conciliación de un recibo NO se guardan: siempre frescos al confirmar
+  var LECT_RPC = /^qr_(rendiciones_resumen|cobros_inconsistentes|liquidaciones|comisiones_abierto|comision_abierta_de|saldo|saldo_anterior|pendientes|cuentas_lista|avisos|dev_bandeja|descuentos_lista)$/;   // el detalle de una rendición y la conciliación de un recibo NO se guardan: siempre frescos al confirmar
   var PRE_GET = /^(qr_cobros|qr_cuenta_movs|qr_recibos|qr_ciclos|qr_comision_movs|qr_rendiciones|qr_notas_credito)$/;
   /* Cambios que NO afectan a lo guardado (stock, pedidos, armado, impresión…) no lo descartan: así la memoria sirve aunque el resto del sistema esté en movimiento. */
   var IRRELEVANTE = /^(pedidos|items_pedido|qr_stock|qr_estado|qr_bultos|qr_movimientos|qr_lotes|qr_lotes_estado|qr_prep_ops|qr_prep_lote_sel|qr_bloques|qr_imp_trabajos|qr_imp_agentes|qr_publicados|qr_cambios_articulo|qr_articulos|qr_despachos|qr_recepciones)$/;
@@ -11603,6 +11603,73 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
       ${ev.map(e => `<tr><td class="q6-doc">${esc(fhAnio(e.f))}</td><td>${esc(e.que)}<small class="qv7-o">${esc(e.orig || "")}</small></td><td>${esc(e.quien || "—")}</td><td>${esc(e.ref || "—")}</td><td class="n">${e.imp != null ? money(e.imp) : ""}</td></tr>`).join("")}
       </tbody></table></div></div>`;
   }
+  /* ── 17/12/2026 · descuentos en la entrega (migración 077) ──────────────────────────────────────
+     Lo que el repartidor descontó en la puerta (se rompió, vencido, faltó). Se trae por repartidor y día del reparto; el turno,
+     si los dos lo tienen. Laura lo aprueba (Queruclor: nota de crédito de ajuste del remito) o lo rechaza (vuelve a ser deuda). */
+  const soloNumD = s => String(s || "").replace(/\D/g, "");
+  const MOT_D = { roto: "roto / abierto", vencido: "vencido", falto: "faltó", no_quiso: "no lo quiso", otro: "otro" };
+  const descPorId = {};
+  function descuentosDe(base, q) {
+    if (!base) return [];
+    try {
+      const dia = q && q.recorrido ? String(q.recorrido).slice(0, 10) : diaAR(base.fecha);
+      const turno = (q && q.recorrido ? String(q.recorrido).split("|")[1] : "") || base.turno || "";
+      const l = S.rpc("qr_descuentos_lista", { p: { repartidor: String(base.repartidor || "").trim(), fecha: dia } }) || [];
+      return l.filter(d => !turno || !d.turno || String(d.turno).toLowerCase() === String(turno).toLowerCase());
+    } catch (e) { return []; }
+  }
+  function descHTML(l) {
+    return l.map(d => {
+      descPorId[d.id] = d;
+      const qr = d.circuito === "queruclor";
+      const origen = d.precio_origen === "manual" ? "importe puesto a mano" : d.precio_origen === "lista" ? "precio de lista" : "precio del remito";
+      const est = d.estado === "aprobado" ? (qr ? "Aprobado · nota " + (d.nc || "") : "Aprobado") + (d.importe_aprobado != null && Number(d.importe_aprobado) !== Number(d.importe) ? " por " + money(d.importe_aprobado) : "")
+        : d.estado === "rechazado" ? "Rechazado: " + (d.motivo_rechazo || "") + " (se cobra)" : "Falta revisar";
+      let acc = "";
+      if (d.estado === "declarado") acc = `<button class="qr-b" onclick="qrDescAprobar('${esc(d.id)}')">${qr ? "Aprobar y emitir nota" : "Aprobar"}</button>
+          <button class="qr-b ghost chico" onclick="qrDescCorregir('${esc(d.id)}')">Corregir importe</button>
+          <button class="qr-b ghost chico" onclick="qrDescRechazar('${esc(d.id)}')">Rechazar</button>`;
+      else if (d.estado === "aprobado" && d.nc && window.NotaCreditoDoc) acc = `<button class="qr-b ghost chico" onclick="NotaCreditoDoc.ver('${esc(d.nc)}')">Ver nota</button>`;
+      return `<div class="qv5-dev qv8-desc ${d.estado === "aprobado" ? "ok" : d.estado === "rechazado" ? "rech" : ""}"><span class="qv5-ic">${IC.caja3d}</span>
+          <div class="qv5-dev-t"><b>${esc(persona(d.repartidor) || "El repartidor")} descontó ${esc(d.cantidad)} ${esc(d.articulo)} · ${esc(MOT_D[d.motivo] || d.motivo)} · ${money(d.importe)}</b>
+            <small>${qr ? "Queruclor " + esc(d.remito || "") : "Habituales"} · ${esc(origen)}${d.nota ? " · «" + esc(d.nota) + "»" : ""} · ${esc(est)}</small></div>
+          <div class="qv8-acc">${acc}</div></div>`;
+    }).join("");
+  }
+  let descEnCurso = 0;
+  function resolverDesc(o, okTxt) {
+    if (Date.now() - descEnCurso < 1500) return;               // doble toque: la base tampoco duplica
+    descEnCurso = Date.now();
+    let r;
+    try { r = S.rpc("qr_descuento_resolver", { o: Object.assign({ quien: "LAURA" }, o) }); }
+    catch (e) { descEnCurso = 0; return alert("NO se guardó: " + e.message + ". Volvé a tocar: no se duplica."); }
+    if (!r || !r.ok) { descEnCurso = 0; return alert((r && r.motivo) || "No se pudo guardar"); }
+    aviso(r.repetida ? "Ya estaba hecho" : okTxt(r));
+    pintarFicha();
+  }
+  const numDesc = v => { let t = String(v || "").trim().replace(/[$\s]/g, ""); if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ""); return Number(t); };
+  window.qrDescAprobar = function (id) {
+    const d = descPorId[id]; if (!d) return;
+    const qr = d.circuito === "queruclor";
+    if (!confirm((qr ? "Se emite la nota de crédito del remito " + (d.remito || "") + " por " : "Se aprueba el descuento de ") + money(d.importe) +
+      " (" + d.cantidad + " " + d.articulo + ", " + (MOT_D[d.motivo] || d.motivo) + "). ¿Seguimos?")) return;
+    resolverDesc({ id, accion: "aprobar" }, r => r.nc ? "Nota emitida: " + r.nc + " por " + money(r.descuento.importe_aprobado) : "Descuento aprobado");
+  };
+  window.qrDescCorregir = function (id) {
+    const d = descPorId[id]; if (!d) return;
+    const v = prompt("¿Cuánto se descuenta? (declarado: " + money(d.importe) + ")", String(d.importe).replace(".", ","));
+    if (v == null) return;
+    const n = numDesc(v);
+    if (!(n > 0)) return alert("Poné un importe mayor que cero (por ejemplo 1500 o 1.500,50).");
+    resolverDesc({ id, accion: "aprobar", importe: n }, r => (r.nc ? "Nota emitida: " + r.nc + " por " : "Descuento aprobado por ") + money(r.descuento.importe_aprobado));
+  };
+  window.qrDescRechazar = function (id) {
+    const d = descPorId[id]; if (!d) return;
+    const m = prompt("¿Por qué se rechaza? (el importe vuelve a cobrarse al cliente)", "");
+    if (m == null) return;
+    if (String(m).trim().length < 3) return alert("Escribí el motivo (una frase alcanza).");
+    resolverDesc({ id, accion: "rechazar", motivo: String(m).trim() }, () => "Descuento rechazado: el importe vuelve a la cuenta del cliente");
+  };
   window.qrCopiar = function (txt) {
     const ok = () => aviso("Copiado: " + txt);
     try { navigator.clipboard.writeText(txt).then(ok, () => prompt("Copiá el dato:", txt)); } catch (e) { prompt("Copiá el dato:", txt); }
@@ -11625,6 +11692,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
     sel.forEach(id => { if (!listosAhora.some(x => x.id === id)) sel.delete(id); });
     const caja = (d.resumen && d.resumen.caja) || null;
     const coms = comercios(cli, det);
+    const descs = descuentosDe(base, q), descUsados = new Set();   // 17/12/2026 · descuentos en la entrega
     const nDocs = cli.length + det.length;
     const pend = d.historica ? [] : pendientes({ q: d.resumen, m });
     const estado = d.historica ? "Con inconsistencias" : pend.length ? "Pendiente" : "Completa";
@@ -11682,6 +11750,8 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
       if (devAbiertas.some(y => y.dv.estado_fisico !== "recibida")) chips.push(["Devolución por recibir", "ojo"]);
       if (devAbiertas.some(y => y.dv.estado_fisico === "recibida" && y.dv.estado !== "acreditada")) chips.push(["Falta emitir la nota", "ojo"]);
       if (x.qr.some(cc => cc.cargo_registrado === false)) chips.push(["Registro con inconsistencias", "mal"]);
+      const dscs = descs.filter(dd => soloNumD(dd.cliente_id) && soloNumD(dd.cliente_id) === soloNumD(x.num)); dscs.forEach(dd => descUsados.add(dd.id));
+      if (dscs.some(dd => dd.estado === "declarado")) chips.push(["Descuento por revisar", "ojo"]);
       const cerrado = colapsados.has(k);
       const filasHab = x.hab.map((f, i) => {
         const kd = "hab|" + k + "|" + i;
@@ -11760,7 +11830,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
             ${filasHab}${filasQR}
             <div class="qv5-fila qv5-tot" role="row"><span class="qv5-tot-t">Total cobrado al cliente</span><span class="qv5-n">${money(tot)}</span></div>
           </div>
-          ${devHTML}${nota}${links}${extra}`}
+          ${devHTML}${descHTML(dscs)}${nota}${links}${extra}`}
         </section>`;
     }).join("") : `<div class="qr-vacio">Esta rendición no tiene clientes.</div>`;
 
@@ -11816,6 +11886,7 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
           <button class="qr-b" disabled onclick="qrRendConfirmarSel()">Confirmar recibo seleccionado</button>
           <small>Para confirmar varios juntos, tildá los que quieras. Cada recibo también tiene su botón.</small></div>` : ""}
       ${clientesHTML}
+      ${(() => { const sueltos = descs.filter(dd => !descUsados.has(dd.id)); return sueltos.length ? `<h3 class="qv5-h3">Descuentos de otros clientes del reparto</h3>${descHTML(sueltos)}` : ""; })()}
       ${secciones}
       ${tecnicos}
     </div>`;
@@ -12002,6 +12073,9 @@ window.qrDiaAR = function (f) { var t = String(f || ""); if (/^\d{4}-\d{2}-\d{2}
     .qv5-lnk{ border:0 !important; background:none !important; color:#1d4ed8 !important; text-decoration:underline; font-weight:700 !important; box-shadow:none !important }
     .qv5-h3{ font-size:1.25rem; font-weight:900; margin:20px 0 10px; color:var(--q5-tx) }
     .qv5-cli{ border:1px solid var(--q5-ln) !important; border-radius:10px !important; padding:14px 16px !important; margin-bottom:12px !important }
+    /* 17/12/2026 · descuentos en la entrega */
+    .qv8-desc{ flex-wrap:wrap } .qv8-desc .qv5-dev-t{ flex:1 1 160px; min-width:0 } .qv8-desc .qv5-dev-t b, .qv8-desc .qv5-dev-t small{ overflow-wrap:anywhere }
+    .qv8-acc{ display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end } .qv8-desc.rech{ opacity:.75 }
     .qv5-cli .qv4-cli-h{ margin-bottom:10px } .qv5-cli .qv4-cli-h b{ font-size:1.15rem; font-weight:900 }
     .qv5-cli .qv4-cli-h small{ flex:1 }
     .qv5-tog{ border:0; background:none; font-size:18px; cursor:pointer; color:#334155; padding:2px 8px; border-radius:6px } .qv5-tog:hover{ background:#f1f5f9 }
